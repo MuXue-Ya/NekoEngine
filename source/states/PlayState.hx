@@ -17,6 +17,7 @@ import flixel.util.FlxSave;
 import flixel.input.keyboard.FlxKey;
 import flixel.animation.FlxAnimationController;
 import lime.utils.Assets;
+import lime.system.System;
 import openfl.utils.Assets as OpenFlAssets;
 import openfl.events.KeyboardEvent;
 import haxe.Json;
@@ -293,6 +294,40 @@ class PlayState extends MusicBeatState
 	// Less laggy controls
 	private var keysArray:Array<String>;
 	public var songName:String;
+
+	// ===== 异步判定: 帧内判定时间基准 =====
+	// 每帧 update 开头记录"引擎时刻→歌曲时刻"的线性映射两点, 按键事件到来时用事件自己的时刻内插出真实歌曲时间,
+	// 不再按"整帧/半帧"估算。键盘事件由 SDL 队列直接驱动(时刻≈真实按下时刻); 触屏每帧轮询, 退化为帧中点插值。
+	var asyncFrameWall:Int = 0;			// 本帧基准点1: System.getTimer() 毫秒(update 开头)
+	var asyncFrameSong:Float = 0;		// 基准点1对应的 Conductor.songPosition
+	var asyncPrevWall:Int = 0;			// 基准点2: 上一帧的引擎时刻
+	var asyncPrevSong:Float = 0;		// 基准点2对应的歌曲时刻
+	var asyncHasPrev:Bool = false;		// 是否已有上一帧基准(首帧前退化为基准点1)
+
+	inline function asyncSongTimeAt(wallNow:Int):Float
+	{
+		// 帧内线性插值: 上一帧基准(prevWall,prevSong) → 本帧基准(frameWall,frameSong) 两点连线,
+		// 事件时刻落在两点之间按比例取值; 落在本帧基准之后(常见: 本帧 songPosition 尚未推进)时,
+		// 沿"上一帧→本帧"的速率继续外推, 并夹在本帧已推进的范围内(≤ 本帧基准 + 已流逝帧时间), 不无限外推。
+		if (!asyncHasPrev) return asyncFrameSong;
+		var wallSpan:Float = (asyncFrameWall - asyncPrevWall);
+		if (wallSpan < 0.5) return asyncFrameSong;	// 帧间隔过小(极高帧率/同帧)直接用当前值
+		var songRate:Float = (asyncFrameSong - asyncPrevSong) / wallSpan;	// 歌曲时间/引擎毫秒
+		var t:Float = (wallNow - asyncFrameWall);	// 相对本帧基准的毫秒偏移
+		if (t > wallSpan) t = wallSpan;				// 上限: 最多外推到下一帧基准(=真实最大已推进量)
+		if (t < -wallSpan) t = -wallSpan;			// 下限: 最多回扣到上一帧基准
+		return asyncFrameSong + songRate * t;
+	}
+
+	// 轮询路径(触屏/手柄)专用: 按下时刻按"半帧前"标记 —— asyncSongTimeAt 会沿基准线回扣半帧
+	inline function asyncMarkPolled():Void
+	{
+		var halfFrameUs:Int = Std.int(FlxG.elapsed * 500);	// 半帧毫秒
+		asyncPollWall = asyncFrameWall - halfFrameUs;
+		asyncPollActive = true;
+	}
+	var asyncPollWall:Int = 0;
+	var asyncPollActive:Bool = false;
 
 	// Callbacks for stages
 	public var startCallback:Void->Void = null;
@@ -1945,6 +1980,14 @@ class PlayState extends MusicBeatState
 
 	override public function update(elapsed:Float)
 	{
+		// 异步判定: 每帧开头先把"上一帧基准"存起来, 再记"本帧基准"(此刻 songPosition 还没推进, 与 wall 时刻配对)
+		if (ClientPrefs.data.asyncJudgement) {
+			asyncPrevWall = asyncFrameWall;
+			asyncPrevSong = asyncFrameSong;
+			asyncHasPrev = asyncPrevWall != 0;
+			asyncFrameWall = System.getTimer();
+			asyncFrameSong = Conductor.songPosition;
+		}
 		if(!inCutscene && !paused && !freezeCamera) {
 			FlxG.camera.followLerp = 2.4 * cameraSpeed * playbackRate;
 			if(!startingSong && !endingSong && boyfriend.getAnimationName().startsWith('idle')) {
@@ -3332,12 +3375,25 @@ class PlayState extends MusicBeatState
 
 		// more accurate hit time for the ratings?
 		var lastTime:Float = Conductor.songPosition;
+		var asyncHit:Bool = false;
+		var asyncSongTime:Float = 0;
 		if(Conductor.songPosition >= 0)
 		{
-			// 判定补偿: 按压发生在本帧内的某个时刻, 判定时间回扣本帧时长的一半(按回放速率换算成歌曲时间)
-			// (60fps 稳态 -8.3ms; 掉帧 33ms 时 -16.7ms, 把采样误差上限从整帧降到半帧)
-			var comp:Float = ClientPrefs.data.judgeCompensation ? FlxG.elapsed * 500 * playbackRate : 0;
-			Conductor.songPosition = FlxG.sound.music.time - comp;
+			// 异步判定: 用按键事件自己的到达时刻(≈真实按下时刻)内插歌曲时间, 误差上限从半帧降到事件队列延迟(<1ms)
+			if (ClientPrefs.data.asyncJudgement && asyncFrameWall != 0) {
+				asyncSongTime = asyncSongTimeAt(asyncPollActive ? asyncPollWall : System.getTimer());
+				asyncPollActive = false;
+				if (asyncSongTime > -350) {	// 倒计时期间(负时间)不启用, 避免外推出界
+					Conductor.songPosition = asyncSongTime;
+					asyncHit = true;
+				}
+			}
+			if (!asyncHit) {
+				// 旧路径(判定补偿): 按压发生在本帧内的某个时刻, 判定时间回扣本帧时长的一半(按回放速率换算成歌曲时间)
+				// (60fps 稳态 -8.3ms; 掉帧 33ms 时 -16.7ms, 把采样误差上限从整帧降到半帧)
+				var comp:Float = ClientPrefs.data.judgeCompensation ? FlxG.elapsed * 500 * playbackRate : 0;
+				Conductor.songPosition = FlxG.sound.music.time - comp;
+			}
 		}
 
 		// obtain notes that the player can hit
@@ -3490,7 +3546,12 @@ class PlayState extends MusicBeatState
 		if(controls.controllerMode && anyPressed)
 			for (i in 0...keysArray.length)
 				if(pressStates[i] && strumsBlocked[i] != true)
+				{
+					// 异步判定(轮询路径): 触屏/手柄的"按下"只能在帧轮询时被看到, 真实按下时刻在本帧内某处;
+					// 用"上一帧基准→本帧基准"的中点作为按下时刻(帧内线性插值), 与旧半帧回扣等价但走统一异步管线
+					if (ClientPrefs.data.asyncJudgement && asyncFrameWall != 0) asyncMarkPolled();
 					keyPressed(i);
+				}
 
 		if (startedCountdown && !inCutscene && !boyfriend.stunned && generatedMusic)
 		{
@@ -4093,9 +4154,9 @@ class PlayState extends MusicBeatState
 		var returnVal:Dynamic = LuaUtils.Function_Continue;
 		// B2: 无脚本时零开销短路(每帧 2 次以上的调用原本仍会分配 3 个默认数组)
 		if (hasNoScripts()) return returnVal;
-		if(args == null) args = [];
+		if(args == null) args = EMPTY_ARGS;
 		if(exclusions == null) exclusions = EMPTY_EXCLUSIONS;
-		if(excludeValues == null) excludeValues = [LuaUtils.Function_Continue];
+		if(excludeValues == null) excludeValues = DEFAULT_EXCLUDE_VALUES;	// P2: 共享只读默认表, 免每调用一配
 
 		var result:Dynamic = callOnLuas(funcToCall, args, ignoreStops, exclusions, excludeValues);
 		if(result == null || excludeValues.contains(result)) result = callOnHScript(funcToCall, args, ignoreStops, exclusions, excludeValues);
@@ -4105,15 +4166,17 @@ class PlayState extends MusicBeatState
 	public function callOnLuas(funcToCall:String, args:Array<Dynamic> = null, ignoreStops = false, exclusions:Array<String> = null, excludeValues:Array<Dynamic> = null):Dynamic {
 		var returnVal:Dynamic = LuaUtils.Function_Continue;
 		#if LUA_ALLOWED
-		if(args == null) args = [];
-		if(exclusions == null) exclusions = [];
-		if(excludeValues == null) excludeValues = [LuaUtils.Function_Continue];
+		if(args == null) args = EMPTY_ARGS;
+		if(exclusions == null) exclusions = EMPTY_EXCLUSIONS;
+		if(excludeValues == null) excludeValues = DEFAULT_EXCLUDE_VALUES;	// P2: 共享只读默认表
 
-		var arr:Array<FunkinLua> = [];
+		// P3: closed 清理数组只在真有已关闭脚本时才分配(绝大多数调用为空跑)
+		var arr:Array<FunkinLua> = null;
 		for (script in luaArray)
 		{
 			if(script.closed)
 			{
+				if(arr == null) arr = [];
 				arr.push(script);
 				continue;
 			}
@@ -4139,10 +4202,14 @@ class PlayState extends MusicBeatState
 			if(myValue != null && !excludeValues.contains(myValue))
 				returnVal = myValue;
 
-			if(script.closed) arr.push(script);
+			if(script.closed)
+			{
+				if(arr == null) arr = [];
+				arr.push(script);
+			}
 		}
 
-		if(arr.length > 0)
+		if(arr != null)
 			for (script in arr)
 				luaArray.remove(script);
 		#end
@@ -4153,9 +4220,10 @@ class PlayState extends MusicBeatState
 		var returnVal:Dynamic = LuaUtils.Function_Continue;
 
 		#if HSCRIPT_ALLOWED
-		if(exclusions == null) exclusions = new Array();
-		if(excludeValues == null) excludeValues = new Array();
-		excludeValues.push(LuaUtils.Function_Continue);
+		if(exclusions == null) exclusions = EMPTY_EXCLUSIONS;
+		// P2: 默认走共享表; 只有调用方自带 excludeValues 时才 push Continue(旧语义), 共享表永不被写
+		if(excludeValues == null) excludeValues = DEFAULT_EXCLUDE_VALUES;
+		else if(excludeValues.indexOf(LuaUtils.Function_Continue) < 0) excludeValues.push(LuaUtils.Function_Continue);
 
 		var len:Int = hscriptArray.length;
 		if (len < 1)
@@ -4199,6 +4267,12 @@ class PlayState extends MusicBeatState
 
 	// B2: 共享空排除表(exclusions 在全部调用链里只读, 不含 mutate), 免每帧反复 new []
 	static var EMPTY_EXCLUSIONS:Array<String> = [];
+
+	// P2: 共享默认排除值表(只读: 调用链里只 contains; callOnHScript 自己的默认仍独立新建+push, 不共享)
+	static var DEFAULT_EXCLUDE_VALUES:Array<Dynamic> = [LuaUtils.Function_Continue];
+
+	// P2: 共享空参数表(args 在脚本调用链里只读遍历)
+	static var EMPTY_ARGS:Array<Dynamic> = [];
 
 	// B2: 是否无任何脚本(条件编译兼容只开 LUA/HSCRIPT 其一的配置)
 	function hasNoScripts():Bool

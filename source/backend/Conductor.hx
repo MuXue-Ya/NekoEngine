@@ -44,16 +44,38 @@ class Conductor
 	// 约定: 返回值按只读使用(引擎内全部调用点均为只读)。
 	static var _defaultChange:BPMChangeEvent = { stepTime: 0, songTime: 0, bpm: 100, stepCrochet: 0 };
 
+	// P1: 单调查找缓存 —— 打歌时 songPosition 单调递增, 每帧的 getBPMFromSeconds不必重新线性扫全表。
+	// 命中条件: 查询时间仍落在 [缓存段.songTime, 下一段.songTime) 内; seek/回退(时间小于缓存段起点)时重建。
+	static var _bpmCacheIdx:Int = -1;
+
 	public static function getBPMFromSeconds(time:Float){
 		var map:Array<BPMChangeEvent> = Conductor.bpmChangeMap;
+
+		// 快路径: 缓存仍然有效(时间在当前 BPM 段内)
+		if (_bpmCacheIdx >= 0 && _bpmCacheIdx < map.length)
+		{
+			var seg:BPMChangeEvent = map[_bpmCacheIdx];
+			var next:Float = (_bpmCacheIdx + 1 < map.length) ? map[_bpmCacheIdx + 1].songTime : Math.POSITIVE_INFINITY;
+			if (time >= seg.songTime && time < next) return seg;
+		}
+
 		var lastChange:BPMChangeEvent = null;
+		var lastIdx:Int = -1;
 		for (i in 0...map.length)
 		{
 			if (time >= map[i].songTime)
+			{
 				lastChange = map[i];
+				lastIdx = i;
+			}
 		}
-		if (lastChange != null) return lastChange;
+		if (lastChange != null)
+		{
+			_bpmCacheIdx = lastIdx;	// 记录段索引供下帧快路径
+			return lastChange;
+		}
 
+		_bpmCacheIdx = -1;
 		_defaultChange.stepTime = 0;
 		_defaultChange.songTime = 0;
 		_defaultChange.bpm = bpm;
@@ -105,6 +127,7 @@ class Conductor
 	public static function mapBPMChanges(song:SwagSong)
 	{
 		bpmChangeMap = [];
+		_bpmCacheIdx = -1;	// P1: 新谱面的 BPM 表, 旧缓存作废
 
 		var curBPM:Float = song.bpm;
 		var totalSteps:Int = 0;

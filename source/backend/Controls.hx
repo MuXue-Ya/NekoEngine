@@ -169,7 +169,6 @@ class Controls
 	
 	#if mobile
 	private var _wasInSubstate:Bool = false;
-	private var _substateCloseTime:Float = 0;
 
 	private var activePad(get, never):Dynamic;
 	@:noCompletion private function get_activePad():Dynamic {
@@ -195,12 +194,16 @@ class Controls
 		return (MusicBeatState.instance != null) ? MusicBeatState.instance.hitbox : null;
 	}
 
+	// P4: substate 冷却的帧级缓存 —— 旧写法每次键位轮询(每帧 12+ 次)都外呼 haxe.Timer.stamp()(CFFI),
+	// 纯为"substate 关闭后 0.1s 内忽略触屏"这一个判定。改为只在冷却窗口内才取时间, 常态零外呼。
+	static var _substateCooldownFrames:Int = 0;
+
 	private function processMobileInput(source:Dynamic, keys:Array<TouchInputID>, mode:InputMode):Bool {
 		if (keys == null || source == null) return false;
 
 		var sub = FlxG.state.subState;
 		var hasSubControls = false;
-		
+
 		if (sub != null && Std.isOfType(sub, MusicBeatSubstate)) {
 			var mbs:MusicBeatSubstate = cast sub;
 			hasSubControls = (mbs.virtualPad != null || mbs.hitbox != null);
@@ -210,10 +213,14 @@ class Controls
 			_wasInSubstate = true;
 		} else if (_wasInSubstate) {
 			_wasInSubstate = false;
-			_substateCloseTime = haxe.Timer.stamp();
+			// 0.1s ≈ 6~12 帧(60~120fps); 按保守 120fps 折算 12 帧, 冷却内每帧递减
+			_substateCooldownFrames = 12;
 		}
 
-		if (haxe.Timer.stamp() - _substateCloseTime < 0.1) return false;
+		if (_substateCooldownFrames > 0) {
+			_substateCooldownFrames--;
+			return false;
+		}
 
 		var isTriggered:Bool = switch (mode) {
 			case PRESSED: source.isAnyPressed(keys);
