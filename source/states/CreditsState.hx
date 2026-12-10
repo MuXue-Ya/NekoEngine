@@ -5,23 +5,29 @@ import ui.md3.MD3Rounded;
 import ui.md3.MD3Theme;
 
 /**
- * 制作组 (MD3, 与设置/选曲同一套风格):
- *   左侧名单卡片列表(组标题单独成行) + 右侧详情面板(头像/名字/职责/打开主页)
+ * 制作组 (MD3): 版式/动画与选曲页(FreeplayState)完全一致 ——
+ *   左 = 名单卡片列表(选中行固定停靠 + 左侧色条 + 错峰淡入 + 位置标记)
+ *   右 = 详情面板(名字/职责/链接 + 打开主页按钮), 不带头像
  * 操作: 上下键或滑动选人, 回车/再点一次打开链接, ESC 或左上角返回.
- * 名单与链接逻辑与原版完全一致, 仅重写 UI 层.
  */
 class CreditsState extends MusicBeatState
 {
 	var creditsStuff:Array<Array<String>> = [];
 
-	// ===== 列表布局 =====
+	// ===== 布局(与 FreeplayState 同一套数字) =====
 	var listX:Float = 36;
-	var rowW:Float = 620;
-	var rowH:Float = 54;
-	var rowGap:Float = 8;
-	var listY:Float = 250;		// 选中项停的纵向位置
-	var listTop:Float = 92;		// 可视区上边界(别盖住标题)
-	var listBottom:Float = 652;	// 可视区下边界
+	var rowW:Float = 764;
+	var rowH:Float = 58;
+	var rowGap:Float = 10;
+	var listY:Float = 232;
+	var listTop:Float = 92;
+	var listBottom:Float = 644;
+	var _drawDistance:Int = 4;
+
+	var panelX:Float = 830;
+	var panelW:Float = 414;
+	var panelH:Float = 584;
+	var panelY:Float = 100;
 
 	// 渲染顺序: 空行丢掉, 组标题保留(只画文字不画卡片)
 	var order:Array<Int> = [];
@@ -48,21 +54,17 @@ class CreditsState extends MusicBeatState
 	var titleLine:FlxSprite;
 	var hintText:FlxText;
 	var listAccent:FlxSprite;
+	var accentPulse:Float = 0;
 
 	// ===== 详情面板 =====
-	var panelX:Float = 690;
-	var panelW:Float = 554;
-	var panelY:Float = 100;
-	var panelH:Float = 584;
 	var panelCard:FlxSprite;
-	var iconBg:FlxSprite;
-	var detailIcon:FlxSprite;
 	var detailName:FlxText;
 	var detailRole:FlxText;
 	var detailLink:FlxText;
-	var accentBar:FlxSprite;
 	var openBtn:FlxSprite;
 	var openText:FlxText;
+	var tipText:FlxText;
+	var panelDivider:FlxSprite;
 	var panelSprites:Array<FlxSprite> = [];
 	var panelTexts:Array<FlxText> = [];
 	var panelK:Float = 0;
@@ -124,7 +126,7 @@ class CreditsState extends MusicBeatState
 		{
 			var e = creditsStuff[i];
 			if (e == null || e.length == 0 || e[0] == null || e[0].length == 0) continue;
-			var header:Bool = (e.length <= 1 || unselectableCheck(i));
+			var header:Bool = unselectableCheck(i);
 			order.push(i);
 			isHeader.push(header);
 			if (!header && curSelected < 0) curSelected = i;
@@ -146,7 +148,7 @@ class CreditsState extends MusicBeatState
 		shade.alpha = FrostPanel.shadeAlpha(0.7);
 		add(shade);
 
-		// ===== 顶部标题 =====
+		// ===== 顶部标题(与选曲页同款) =====
 		backBtn = new FlxSprite(36, 18);
 		backBtn.pixels = FrostPanel.skin(44, 44, 22);
 		backBtn.color = MD3Theme.surfaceContainerHigh;
@@ -196,38 +198,35 @@ class CreditsState extends MusicBeatState
 			add(card);
 			cards.push(card);
 
-			if (!header)
-			{
-				var bar:FlxSprite = new FlxSprite(listX + 16, cy + (rowH - 26) / 2);
-				bar.pixels = MD3Rounded.createBitmap(4, 26, 2);
-				bar.color = safeColor(e);
-				bar.alpha = 0;
-				bar.visible = false;
-				add(bar);
-				rowBar.push(bar);
-			}
-			else rowBar.push(null);
+			var bar:FlxSprite = new FlxSprite(listX + 16, cy + (rowH - 28) / 2);
+			bar.pixels = MD3Rounded.createBitmap(4, 28, 2);
+			bar.color = safeColor(e);
+			bar.alpha = 0;
+			bar.visible = false;
+			add(bar);
+			rowBar.push(bar);
 
-			var nameT:FlxText = new FlxText(listX + (header ? 16 : 34), cy + (header ? 16 : 9), rowW - 60, e[0], header ? 15 : 18);
-			nameT.setFormat(Paths.font('vcr.ttf'), header ? 15 : 18, header ? MD3Theme.primary : MD3Theme.onSurface);
+			var nameT:FlxText = new FlxText(listX + 34, cy + (header ? 18 : 8), rowW - 120, e[0], header ? 15 : 20);
+			nameT.setFormat(Paths.font('vcr.ttf'), header ? 15 : 20,
+				header ? MD3Theme.primary : MD3Theme.onSurface);
 			nameT.visible = nameT.active = false;
 			add(nameT);
 			nameTexts.push(nameT);
 
-			var subT:FlxText = new FlxText(listX + 34, cy + 31, rowW - 60, '', 11);
+			var subT:FlxText = new FlxText(listX + 34, cy + 31, rowW - 120, '', 11);
 			subT.setFormat(Paths.font('vcr.ttf'), 11, MD3Theme.onSurfaceVariant);
 			subT.visible = subT.active = false;
 			if (!header)
 			{
 				var desc:String = (e[2] != null) ? e[2].split('\n')[0] : '';
-				if (desc.length > 42) desc = desc.substr(0, 42) + '…';
+				if (desc.length > 46) desc = desc.substr(0, 46) + '…';
 				subT.text = desc;
 			}
 			add(subT);
 			subTexts.push(subT);
 		}
 
-		// ===== 详情面板 =====
+		// ===== 右侧详情面板(无头像, 与选曲页同尺寸) =====
 		panelCard = new FlxSprite(panelX, panelY);
 		panelCard.pixels = FrostPanel.skin(panelW, panelH, 24);
 		panelCard.color = MD3Theme.surfaceContainer;
@@ -235,38 +234,35 @@ class CreditsState extends MusicBeatState
 		add(panelCard);
 		panelSprites.push(panelCard);
 
-		iconBg = new FlxSprite(panelX + (panelW - 132) / 2, panelY + 34);
-		iconBg.pixels = FrostPanel.skin(132, 132, 26);
-		iconBg.color = MD3Theme.surfaceContainerHigh;
-		add(iconBg);
-		panelSprites.push(iconBg);
-
-		detailIcon = new FlxSprite(iconBg.x, iconBg.y);
-		detailIcon.antialiasing = ClientPrefs.data.antialiasing;
-		add(detailIcon);
-
-		detailName = new FlxText(panelX + 24, panelY + 186, panelW - 48, '', 24);
-		detailName.setFormat(Paths.font('vcr.ttf'), 24, MD3Theme.onSurface, CENTER);
+		detailName = new FlxText(panelX + 16, panelY + 26, panelW - 32, '', 26);
+		detailName.setFormat(Paths.font('vcr.ttf'), 26, MD3Theme.onSurface, CENTER);
 		add(detailName);
 
-		accentBar = new FlxSprite(panelX + (panelW - 56) / 2, panelY + 224);
-		accentBar.pixels = MD3Rounded.createBitmap(56, 3, 1);
-		accentBar.color = MD3Theme.primary;
-		add(accentBar);
-		panelSprites.push(accentBar);
+		panelDivider = new FlxSprite(panelX + 26, panelY + 92).makeGraphic(Std.int(panelW - 52), 1, MD3Theme.outline);
+		panelDivider.alpha = 0.32;
+		add(panelDivider);
 
-		detailRole = new FlxText(panelX + 32, panelY + 242, panelW - 64, '', 14);
-		detailRole.setFormat(Paths.font('vcr.ttf'), 14, MD3Theme.onSurfaceVariant, CENTER);
+		var roleLabel:FlxText = new FlxText(panelX + 16, panelY + 104, panelW - 32, '职责', 12);
+		roleLabel.setFormat(Paths.font('vcr.ttf'), 12, MD3Theme.onSurfaceVariant, CENTER);
+		add(roleLabel);
+		panelTexts.push(roleLabel);
+
+		detailRole = new FlxText(panelX + 26, panelY + 128, panelW - 52, '', 15);
+		detailRole.setFormat(Paths.font('vcr.ttf'), 15, MD3Theme.onSurface, CENTER);
 		detailRole.wordWrap = true;
 		add(detailRole);
 
-		detailLink = new FlxText(panelX + 32, panelY + 344, panelW - 64, '', 11);
+		detailLink = new FlxText(panelX + 26, panelY + 300, panelW - 52, '', 11);
 		detailLink.setFormat(Paths.font('vcr.ttf'), 11, MD3Theme.primary, CENTER);
 		detailLink.wordWrap = true;
 		add(detailLink);
-		panelTexts.push(detailLink);
 
-		// 打开主页按钮
+		tipText = new FlxText(panelX + 16, panelY + 462, panelW - 32, '回车 / 再点一次 = 打开链接', 11);
+		tipText.setFormat(Paths.font('vcr.ttf'), 11, MD3Theme.onSurfaceVariant, CENTER);
+		tipText.alpha = 0.55;
+		add(tipText);
+		panelTexts.push(tipText);
+
 		openBtn = new FlxSprite(panelX + 16, panelY + 492);
 		openBtn.pixels = MD3Rounded.createBitmap(Std.int(panelW - 32), 64, 18);
 		openBtn.color = MD3Theme.primary;
@@ -277,12 +273,6 @@ class CreditsState extends MusicBeatState
 		openText.setFormat(Paths.font('vcr.ttf'), 22, MD3Theme.onPrimary, CENTER);
 		add(openText);
 		panelTexts.push(openText);
-
-		var tip:FlxText = new FlxText(panelX + 16, panelY + 462, panelW - 32, '回车 / 再点一次 = 打开链接', 11);
-		tip.setFormat(Paths.font('vcr.ttf'), 11, MD3Theme.onSurfaceVariant, CENTER);
-		tip.alpha = 0.55;
-		add(tip);
-		panelTexts.push(tip);
 
 		// 初始选中
 		selOrder = Math.round(Math.max(0, order.indexOf(curSelected)));
@@ -296,8 +286,14 @@ class CreditsState extends MusicBeatState
 	function safeColor(e:Array<String>):Int
 	{
 		var str:String = (e != null && e.length > 4 && e[4] != null) ? e[4] : 'A1A1A1';
-		try return CoolUtil.colorFromString(str);
-		catch (err:Dynamic) return 0xFFA1A1A1;
+		try
+		{
+			return CoolUtil.colorFromString(str);
+		}
+		catch (err:Dynamic)
+		{
+			return 0xFFA1A1A1;
+		}
 	}
 
 	function countEntries():Int
@@ -314,52 +310,16 @@ class CreditsState extends MusicBeatState
 		if (e == null) return;
 		detailName.text = (e[0] != null) ? e[0] : '';
 		detailRole.text = (e[2] != null) ? e[2] : '';
-		var col:Int = safeColor(e);
-		accentBar.color = col;
-		iconBg.color = FlxColor.interpolate(col, 0xFF000000, 0.55);
 
 		var link:String = (e.length > 3 && e[3] != null) ? e[3] : '';
 		var hasLink:Bool = (link.length > 4);
 		detailLink.visible = hasLink;
 		detailLink.text = hasLink ? link : '';
-		// 没有链接的人: 按钮置灰、文字改成提示
 		openBtn.color = hasLink ? MD3Theme.primary : MD3Theme.surfaceContainerHigh;
 		openText.text = hasLink ? '打开主页' : '没有主页';
 		openText.color = hasLink ? MD3Theme.onPrimary : MD3Theme.onSurfaceVariant;
 
-		// 头像
-		var key:String = iconKeyFor(curSelected);
-		var g = null;
-		try g = Paths.image(key) catch (err:Dynamic) g = null;
-		if (g != null)
-		{
-			detailIcon.visible = true;
-			detailIcon.loadGraphic(g);
-			detailIcon.antialiasing = !key.endsWith('-pixel');
-			var m:Float = Math.max(detailIcon.width, detailIcon.height);
-			var s:Float = 104 / (m > 0 ? m : 1);
-			if (s > 1) s = 1;	// 像素图标别放大
-			detailIcon.setGraphicSize(Std.int(detailIcon.width * s), Std.int(detailIcon.height * s));
-			detailIcon.updateHitbox();
-			detailIcon.x = iconBg.x + (iconBg.width - detailIcon.width) / 2;
-			detailIcon.y = iconBg.y + (iconBg.height - detailIcon.height) / 2;
-		}
-		else detailIcon.visible = false;
-
 		detK = 0.35;
-	}
-
-	function iconKeyFor(i:Int):String
-	{
-		var entry = creditsStuff[i];
-		var key:String = 'credits/missing_icon';
-		if (entry != null && entry.length > 1 && entry[1] != null && entry[1].length > 0)
-		{
-			var fileName:String = 'credits/' + entry[1];
-			if (Paths.fileExists('images/$fileName.png', IMAGE)) key = fileName;
-			else if (Paths.fileExists('images/$fileName-pixel.png', IMAGE)) key = fileName + '-pixel';
-		}
-		return key;
 	}
 
 	// ===== 选择 =====
@@ -370,6 +330,7 @@ class CreditsState extends MusicBeatState
 		selOrder = Math.max(0, order.indexOf(i));
 		FlxG.sound.play(Paths.sound('scrollMenu'), 0.4);
 		refreshDetail();
+		accentPulse = 1;
 	}
 
 	function changeSelection(delta:Int):Void
@@ -408,7 +369,7 @@ class CreditsState extends MusicBeatState
 		MusicBeatState.switchState(new MainMenuState());
 	}
 
-	// ===== 列表更新与动画 =====
+	// ===== 列表更新与动画(参数与选曲页一致) =====
 	function updateList(elapsed:Float):Void
 	{
 		lerpSelected = FlxMath.lerp(selOrder, lerpSelected, Math.exp(-elapsed * 9.6));
@@ -424,12 +385,11 @@ class CreditsState extends MusicBeatState
 			var sel:Bool = (order[oi] == curSelected);
 			cards[oi].y = cy;
 			cards[oi].visible = !header;
-			nameTexts[oi].y = cy + (header ? 16 : 9);
-			nameTexts[oi].x = listX + (header ? 16 : 34);
+			nameTexts[oi].y = cy + (header ? 18 : 8);
 			subTexts[oi].y = cy + 31;
-			if (rowBar[oi] != null) rowBar[oi].y = cy + (rowH - 26) / 2;
+			if (rowBar[oi] != null) rowBar[oi].y = cy + (rowH - 28) / 2;
 
-			// 出现动画
+			// 错峰淡入
 			if (rowDelay[oi] > 0) rowDelay[oi] -= elapsed;
 			else if (rowK[oi] < 1)
 			{
@@ -445,7 +405,7 @@ class CreditsState extends MusicBeatState
 				cards[oi].alpha = (sel ? 1.0 : FrostPanel.cardAlpha(0.85)) * k;
 				nameTexts[oi].color = sel ? MD3Theme.onSurface : MD3Theme.onSurfaceVariant;
 				nameTexts[oi].alpha = (sel ? 1 : 0.85) * k;
-				subTexts[oi].alpha = (sel ? 0.85 : 0.55) * k;
+				subTexts[oi].alpha = (sel ? 0.85 : 0.5) * k;
 				if (rowBar[oi] != null) rowBar[oi].alpha = (sel ? 1 : 0.45) * k;
 			}
 			else
@@ -462,7 +422,7 @@ class CreditsState extends MusicBeatState
 		{
 			rowSeen[oi] = true;
 			rowK[oi] = 0;
-			rowDelay[oi] = Math.abs(oi - selOrder) * 0.02;
+			rowDelay[oi] = Math.abs(oi - selOrder) * 0.025;
 		}
 		cards[oi].visible = cards[oi].active = v;
 		nameTexts[oi].visible = nameTexts[oi].active = v;
@@ -480,7 +440,7 @@ class CreditsState extends MusicBeatState
 		if (FlxG.sound.music.volume < 0.7)
 			FlxG.sound.music.volume += 0.5 * FlxG.elapsed;
 
-		// 面板入场 / 详情淡入
+		// 面板入场 / 详情淡入(速度与选曲页一致)
 		if (panelK < 1)
 		{
 			panelK += (1 - panelK) * (1 - Math.exp(-elapsed * 9));
@@ -488,6 +448,7 @@ class CreditsState extends MusicBeatState
 			for (sp in panelSprites)
 				if (sp != null && sp != panelCard) sp.alpha = panelK;
 			panelCard.alpha = FrostPanel.cardAlpha(0.9) * panelK;
+			panelDivider.alpha = 0.32 * panelK;
 		}
 		if (detK < 1)
 		{
@@ -497,10 +458,18 @@ class CreditsState extends MusicBeatState
 		var swapA:Float = panelK * detK;
 		detailName.alpha = swapA;
 		detailRole.alpha = swapA;
-		detailIcon.alpha = swapA;
+		detailLink.alpha = swapA;
 		for (t in panelTexts)
 			if (t != null) t.alpha = panelK;
-		detailLink.alpha = swapA;
+
+		// 选中位置标记脉冲
+		if (accentPulse > 0)
+		{
+			accentPulse -= elapsed * 3.5;
+			if (accentPulse < 0) accentPulse = 0;
+			var sc:Float = 1 + 0.45 * accentPulse;
+			listAccent.scale.set(sc, sc);
+		}
 
 		updateList(elapsed);
 
@@ -542,20 +511,17 @@ class CreditsState extends MusicBeatState
 		{
 			if (!touch.justPressed) continue;
 
-			// 返回
 			if (touch.x >= backBtn.x - 8 && touch.x <= backBtn.x + backBtn.width + 8
 				&& touch.y >= backBtn.y - 8 && touch.y <= backBtn.y + backBtn.height + 8)
 			{
 				goBack();
 				return;
 			}
-			// 打开主页按钮
 			if (hitBtn(touch.x, touch.y, openBtn))
 			{
 				openSelected();
 				return;
 			}
-			// 名单行: 点未选中的选中它, 点已选中的打开链接
 			var oi:Int = hitRow(touch.x, touch.y);
 			if (oi >= 0 && !isHeader[oi])
 			{
