@@ -1145,6 +1145,15 @@ class OptionsState extends MusicBeatState
 			var target:String = dir + '/menu.png';
 			sys.io.File.saveBytes(target, bytes);
 			Paths.resetCustomBackground();
+			// resetCustomBackground 会销毁旧贴图, 当前界面的 bg 精灵还引用着它 ——
+			// 不重新加载的话下一帧绘制就是空贴图, 直接崩在 FlxDrawQuadsItem.render
+			var newBg = Paths.menuBackground();
+			if (newBg != null)
+			{
+				bg.loadGraphic(newBg);
+				bg.antialiasing = ClientPrefs.data.antialiasing;
+				Paths.fitBackground(bg);
+			}
 			_bgFile = null;
 			PopUp.showAlert('导入成功', '背景已更新，返回主菜单即可看到新背景。\n删除 .NekoEngine/backgrounds/menu.png 可恢复默认。');
 		}

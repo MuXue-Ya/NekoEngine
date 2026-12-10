@@ -360,7 +360,7 @@ class MainMenuState extends MusicBeatState
 				&& touch.x >= donateText.x - 12 && touch.x <= donateText.x + donateText.width + 12
 				&& touch.y >= donateText.y - 12 && touch.y <= donateText.y + donateText.height + 12)
 			{
-				CoolUtil.browserLoad('https://ninja-muffin24.itch.io/funkin');
+				CoolUtil.browserLoad('https://github.com/MuXue-Ya/NekoEngine');
 			}
 		}
 	}
