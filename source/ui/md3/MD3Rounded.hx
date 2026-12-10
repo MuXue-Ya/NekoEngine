@@ -97,6 +97,7 @@ class MD3Rounded
 		{
 			case 'story_mode': createIconFlag(size, thickness);
 			case 'freeplay': createIconNote(size, thickness);
+			case 'ai_chat': createIconChat(size, thickness);
 			case 'mods': createIconMod(size, thickness);
 			case 'awards': createIconStar(size, thickness);
 			case 'credits': createIconPerson(size, thickness);
@@ -137,6 +138,27 @@ class MD3Rounded
 		s.graphics.lineTo(size * 0.36, size * 0.28);
 		s.graphics.beginFill(0xFFFFFF, 1);					// 符头(实心圆)
 		s.graphics.drawCircle(size * 0.44, size * 0.76, size * 0.13);
+		s.graphics.endFill();
+		bd.draw(s, null, null, null, null, true);
+		return bd;
+	}
+
+	/** AI聊天: 对话气泡 */
+	public static function createIconChat(size:Int, thickness:Int):openfl.display.BitmapData
+	{
+		var bd = newIconCanvas(size);
+		var s = new openfl.display.Shape();
+		s.graphics.lineStyle(thickness, 0xFFFFFF, 1);
+		// 圆角气泡 + 左下小尾巴
+		s.graphics.drawRoundRect(size * 0.14, size * 0.2, size * 0.72, size * 0.48, thickness * 3, thickness * 3);
+		s.graphics.moveTo(size * 0.34, size * 0.68);
+		s.graphics.lineTo(size * 0.26, size * 0.82);
+		s.graphics.lineTo(size * 0.5, size * 0.68);
+		// 三个点
+		s.graphics.beginFill(0xFFFFFF, 1);
+		s.graphics.drawCircle(size * 0.36, size * 0.44, size * 0.05);
+		s.graphics.drawCircle(size * 0.5, size * 0.44, size * 0.05);
+		s.graphics.drawCircle(size * 0.64, size * 0.44, size * 0.05);
 		s.graphics.endFill();
 		bd.draw(s, null, null, null, null, true);
 		return bd;

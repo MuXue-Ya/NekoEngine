@@ -13,6 +13,12 @@ import states.TitleState;
 	public var opponentStrums:Bool = true;
 	public var showFPS:Bool = true;
 	public var frostUI:Bool = true;	// 毛玻璃界面: 菜单卡片半透明磨砂风, 关闭退回实色卡片
+
+	// ===== AI 聊天(OpenAI 兼容 /chat/completions) =====
+	public var aiApiUrl:String = 'https://api.deepseek.com';	// 服务根地址(不带 /chat/completions)
+	public var aiApiKey:String = '';							// 密钥, 只存本机存档
+	public var aiModel:String = 'deepseek-chat';				// 模型名
+	public var aiSystem:String = '你是一只可爱的猫娘，回答简短可爱，偶尔喵~';	// 系统提示词(人设)
 	public var flashing:Bool = true;
 	public var autoPause:Bool = true;
 	public var antialiasing:Bool = true;

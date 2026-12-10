@@ -35,7 +35,7 @@ class OptionsState extends MusicBeatState
 
 	// ===== 分类定义 =====
 	var inlineCats:Array<String> = ['视觉效果', '游戏玩法', '图像设置'];
-	var specialCats:Array<String> = ['音符颜色', '按键设置', '延迟与连击校准'];
+	var specialCats:Array<String> = ['音符颜色', '按键设置', '延迟与连击校准', 'AI'];
 	var allCats:Array<String> = [];
 
 	var curCat:Int = 0;
@@ -475,6 +475,7 @@ class OptionsState extends MusicBeatState
 			case '音符颜色': openSubState(new options.NotesSubState());
 			case '按键设置': openSubState(new options.ControlsSubState());
 			case '延迟与连击校准': MusicBeatState.switchState(new options.NoteOffsetState());
+			case 'AI': openSubState(new options.AISettingsSubState());
 		}
 	}
 
