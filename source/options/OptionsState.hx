@@ -17,6 +17,11 @@ import ui.md3.MD3Slider;
 import ui.md3.MD3Theme;
 import ui.md3.MD3Rounded;
 import mobile.backend.utils.TouchMenuUtil;
+import mobile.backend.utils.PopUp;
+import openfl.net.FileReference;
+import openfl.events.Event;
+import openfl.events.IOErrorEvent;
+import flash.net.FileFilter;
 
 /**
  * 双面板设置屏:
@@ -82,6 +87,13 @@ class OptionsState extends MusicBeatState
 	var resetIcon:FlxSprite;
 	var resetPressId:Int = -1;
 	var resetPressed:Bool = false;
+
+	// 自定义背景导入/恢复(读谱器玩法: backgrounds/menu.png)
+	var bgImportBtn:FlxSprite;
+	var bgImportIcon:FlxSprite;	// 自绘"图片"图标
+	var bgImportPressId:Int = -1;
+	var bgImportPressed:Bool = false;
+	var _bgFile:FileReference;
 
 	var changedMusic:Bool = false;
 	var touchAcceptFlag:Bool = false;
@@ -181,6 +193,16 @@ class OptionsState extends MusicBeatState
 
 		// 重置按钮(返回键左侧): 选中任意一行后点它 = 该行恢复默认值
 		// 间距72: 两个按钮±8的触控外扩区不能重叠, 否则可能同时触发重置和返回
+		// 导入背景按钮(重置左边): 弹系统相册选图, 存为 backgrounds/menu.png
+		bgImportBtn = new FlxSprite(FlxG.width - 36 - 48 - 72 - 72, 18);
+		bgImportBtn.pixels = FrostPanel.skin(48, 48, 24);
+		bgImportBtn.color = MD3Theme.surfaceContainerHigh;
+		add(bgImportBtn);
+		bgImportIcon = new FlxSprite(bgImportBtn.x + 10, bgImportBtn.y + 10);
+		bgImportIcon.pixels = MD3Rounded.createImageIcon(28, 3);
+		bgImportIcon.color = MD3Theme.onSurface;
+		add(bgImportIcon);
+
 		resetBtn = new FlxSprite(FlxG.width - 36 - 48 - 72, 18);
 		resetBtn.pixels = FrostPanel.skin(48, 48, 24);
 		resetBtn.color = MD3Theme.surfaceContainerHigh;
@@ -748,6 +770,7 @@ class OptionsState extends MusicBeatState
 		handleCategoryTouch();
 		handleBackTouch();
 		handleResetTouch();
+		handleBgImportTouch();
 		#end
 
 		// ===== 键盘/手柄 =====
@@ -848,6 +871,106 @@ class OptionsState extends MusicBeatState
 		resetIcon.alpha = resetPressed ? 0.7 : 1;
 	}
 	#end
+
+	// ==================== 导入背景按钮 ====================
+
+	#if mobile
+	function overBgImport(tx:Float, ty:Float):Bool
+	{
+		return tx >= bgImportBtn.x - 8 && tx <= bgImportBtn.x + bgImportBtn.width + 8
+			&& ty >= bgImportBtn.y - 8 && ty <= bgImportBtn.y + bgImportBtn.height + 8;
+	}
+
+	function handleBgImportTouch():Void
+	{
+		for (touch in FlxG.touches.list)
+		{
+			if (touch.justPressed && overBgImport(touch.x, touch.y))
+			{
+				bgImportPressId = touch.touchPointID;
+				bgImportPressed = true;
+			}
+			else if (bgImportPressId != -1 && touch.touchPointID == bgImportPressId)
+			{
+				if (touch.pressed) bgImportPressed = overBgImport(touch.x, touch.y);
+				if (touch.justReleased)
+				{
+					if (overBgImport(touch.x, touch.y)) browseBackground();
+					bgImportPressId = -1;
+					bgImportPressed = false;
+				}
+			}
+		}
+		if (bgImportPressId != -1)
+		{
+			var still:Bool = false;
+			for (t in FlxG.touches.list)
+				if (t.touchPointID == bgImportPressId && (t.pressed || t.justPressed)) { still = true; break; }
+			if (!still) { bgImportPressId = -1; bgImportPressed = false; }
+		}
+		bgImportBtn.alpha = bgImportPressed ? 0.7 : 1;
+		bgImportIcon.alpha = bgImportPressed ? 0.7 : 1;
+	}
+	#end
+
+	static var bgImportBusy:Bool = false;
+
+	function browseBackground():Void
+	{
+		if (bgImportBusy) return;
+		bgImportBusy = true;
+		var imgFilter:FileFilter = new FileFilter('图片', '*.png;*.jpg;*.jpeg');
+		_bgFile = new FileReference();
+		_bgFile.addEventListener(Event.SELECT, onBgPicked);
+		_bgFile.addEventListener(Event.CANCEL, onBgCancel);
+		_bgFile.addEventListener(IOErrorEvent.IO_ERROR, onBgError);
+		if (!_bgFile.browse([imgFilter]))
+		{
+			bgImportBusy = false;
+			_bgFile = null;
+		}
+	}
+
+	function onBgPicked(_:Event):Void
+	{
+		bgImportBusy = false;
+		if (_bgFile == null) return;
+		var bytes:haxe.io.Bytes = _bgFile.data;
+		if (bytes == null)
+		{
+			_bgFile = null;
+			PopUp.showAlert('导入失败', '没有读到图片数据，请重试。');
+			return;
+		}
+		try
+		{
+			var dir:String = mobile.backend.StorageSystem.getDirectory() + 'backgrounds';
+			if (!sys.FileSystem.exists(dir)) sys.FileSystem.createDirectory(dir);
+			var target:String = dir + '/menu.png';
+			sys.io.File.saveBytes(target, bytes);
+			Paths.resetCustomBackground();
+			_bgFile = null;
+			PopUp.showAlert('导入成功', '背景已更新，返回主菜单即可看到新背景。\n删除 .NekoEngine/backgrounds/menu.png 可恢复默认。');
+		}
+		catch (e:Dynamic)
+		{
+			_bgFile = null;
+			PopUp.showAlert('导入失败', '写入文件出错：' + e);
+		}
+	}
+
+	function onBgCancel(_:Event):Void
+	{
+		bgImportBusy = false;
+		_bgFile = null;
+	}
+
+	function onBgError(_:Event):Void
+	{
+		bgImportBusy = false;
+		_bgFile = null;
+		PopUp.showAlert('导入失败', '读取文件出错。');
+	}
 
 	#if mobile
 	function overBack(tx:Float, ty:Float):Bool

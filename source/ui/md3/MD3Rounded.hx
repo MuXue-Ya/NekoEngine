@@ -157,6 +157,27 @@ class MD3Rounded
 		return bd;
 	}
 
+	/** 图片(相册): 圆角框 + 山形 + 太阳, 用于"导入背景" */
+	public static function createImageIcon(size:Int, thickness:Int):openfl.display.BitmapData
+	{
+		var bd = newIconCanvas(size);
+		var s = new openfl.display.Shape();
+		s.graphics.lineStyle(thickness, 0xFFFFFF, 1);
+		s.graphics.drawRoundRect(size * 0.14, size * 0.2, size * 0.72, size * 0.6, thickness * 2, thickness * 2);
+		// 山形
+		s.graphics.moveTo(size * 0.22, size * 0.72);
+		s.graphics.lineTo(size * 0.42, size * 0.46);
+		s.graphics.lineTo(size * 0.56, size * 0.62);
+		s.graphics.lineTo(size * 0.66, size * 0.52);
+		s.graphics.lineTo(size * 0.8, size * 0.72);
+		// 太阳
+		s.graphics.beginFill(0xFFFFFF, 1);
+		s.graphics.drawCircle(size * 0.62, size * 0.36, size * 0.055);
+		s.graphics.endFill();
+		bd.draw(s, null, null, null, null, true);
+		return bd;
+	}
+
 	/** 成就: 五角星 */
 	public static function createIconStar(size:Int, thickness:Int):openfl.display.BitmapData
 	{

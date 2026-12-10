@@ -432,6 +432,20 @@ class Paths
 	// 命中后与 Paths.image 一样进缓存/纹理管家, 生命周期与内置背景完全一致; 未命中返回 null 由调用方回退。
 	static var customBgPath:String = null;
 
+	/** 导入新背景后调用: 清掉旧贴图缓存与路径缓存, 下次 menuBackground() 重新加载 */
+	public static function resetCustomBackground():Void
+	{
+		customBgPath = null;
+		var key:String = 'custom/menu';
+		var g = currentTrackedAssets.get(key);
+		if (g != null)
+		{
+			currentTrackedAssets.remove(key);
+			localTrackedAssets.remove(key);
+			flixel.FlxG.bitmap.remove(g);
+		}
+	}
+
 	public static function menuBackground():FlxGraphic
 	{
 		#if MODS_ALLOWED
