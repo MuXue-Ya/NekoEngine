@@ -507,30 +507,67 @@ class CreditsState extends MusicBeatState
 	}
 
 	#if mobile
+	// 触控: 上下滑动逐项选人, 轻点 = 选中/打开(与选曲页同手感)
+	var touchId:Int = -1;
+	var touchStartY:Float = 0;
+	var touchLastY:Float = 0;
+	var touchMoved:Bool = false;
+
 	function handleTouch():Void
 	{
 		for (touch in FlxG.touches.list)
 		{
-			if (!touch.justPressed) continue;
+			if (touch.justPressed && touchId == -1)
+			{
+				touchId = touch.touchPointID;
+				touchStartY = touchLastY = touch.y;
+				touchMoved = false;
+			}
+			else if (touch.touchPointID == touchId)
+			{
+				if (touch.pressed)
+				{
+					if (!touchMoved && Math.abs(touch.y - touchStartY) > 24) touchMoved = true;
+					if (touchMoved)
+					{
+						while (touch.y - touchLastY > 55) { touchLastY += 55; changeSelection(-1); }
+						while (touchLastY - touch.y > 55) { touchLastY -= 55; changeSelection(1); }
+					}
+				}
+				else if (touch.justReleased)
+				{
+					if (!touchMoved) handleTap(touch.x, touch.y);
+					touchId = -1;
+				}
+			}
+		}
+		if (touchId != -1)
+		{
+			var still:Bool = false;
+			for (t in FlxG.touches.list)
+				if (t.touchPointID == touchId && (t.pressed || t.justPressed)) { still = true; break; }
+			if (!still) touchId = -1;
+		}
+	}
 
-			if (touch.x >= backBtn.x - 8 && touch.x <= backBtn.x + backBtn.width + 8
-				&& touch.y >= backBtn.y - 8 && touch.y <= backBtn.y + backBtn.height + 8)
-			{
-				goBack();
-				return;
-			}
-			if (hitBtn(touch.x, touch.y, openBtn))
-			{
-				openSelected();
-				return;
-			}
-			var oi:Int = hitRow(touch.x, touch.y);
-			if (oi >= 0 && !isHeader[oi])
-			{
-				if (order[oi] == curSelected) openSelected();
-				else setSelected(order[oi]);
-				return;
-			}
+	function handleTap(tx:Float, ty:Float):Void
+	{
+		if (tx >= backBtn.x - 8 && tx <= backBtn.x + backBtn.width + 8
+			&& ty >= backBtn.y - 8 && ty <= backBtn.y + backBtn.height + 8)
+		{
+			goBack();
+			return;
+		}
+		if (hitBtn(tx, ty, openBtn))
+		{
+			openSelected();
+			return;
+		}
+		var oi:Int = hitRow(tx, ty);
+		if (oi >= 0 && !isHeader[oi])
+		{
+			if (order[oi] == curSelected) openSelected();
+			else setSelected(order[oi]);
 		}
 	}
 
