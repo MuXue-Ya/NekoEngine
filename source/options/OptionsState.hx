@@ -231,11 +231,10 @@ class OptionsState extends MusicBeatState
 		option.scrollSpeed = 1.6; option.minValue = 0.0; option.maxValue = 1; option.changeValue = 0.1; option.decimals = 1;
 		addOption(option);
 
-		#if !mobile
+		// P5: 官方 0.7.3 在 #if !mobile 里才有此项; 手机端 Main.fpsVar 同样存在, 补回开关
 		var option:Option = new Option('FPS 显示器', '关闭后隐藏FPS显示器。', 'showFPS', 'bool');
 		option.onChange = function() { if(Main.fpsVar != null) Main.fpsVar.visible = ClientPrefs.data.showFPS; };
 		addOption(option);
-		#end
 
 		var option:Option = new Option('暂停界面音乐:', "暂停界面播放哪首音乐？", 'pauseMusic', 'string',
 			['None', 'Breakfast', 'Tea Time']);
