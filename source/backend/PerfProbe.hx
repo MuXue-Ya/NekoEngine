@@ -8,7 +8,6 @@ import flixel.graphics.FlxGraphic;
 #if sys
 import sys.FileSystem;
 import sys.io.File;
-import sys.io.FileOutput;
 #end
 
 /**
@@ -73,8 +72,6 @@ class PerfProbe
 	static var segLabel:String = '';	// 当前段的标签(进入该状态时的短名, 修复段小结 off-by-one)
 	static var startMs:Float = 0;
 
-	static var buffer:Array<String> = [];
-	static var out:FileOutput = null;
 	static var filePath:String = null;
 	static var summariesSinceFlush:Int = 0;
 	static var lastBreakMs:Float = -100000;
@@ -112,17 +109,17 @@ class PerfProbe
 			if (!FileSystem.exists(dir)) FileSystem.createDirectory(dir);
 			filePath = dir + '/perf_log.md';
 			File.saveContent(filePath, '');	// 每次启动重建, 一份日志对应一次运行
-			mdTables.clear();
-			push('# NekoEngine 性能日志');
-			push('');
-			push('> 怎么读: 本文件按 Markdown 表格分节。常用看三处——');
-			push('> 1)「段小结」: 每个界面 fps/内存/尖帧总账;');
-			push('> 2)「每秒采样」: 卡了具体在哪一秒, 更新/绘制/等待谁大就是谁拖慢;');
-			push('> 3)「尖帧」: 逐条列出 >40ms 的帧及当时状态。');
-			push('> 时间列均为启动后秒数; 更新=游戏逻辑, 绘制=渲染, 等待=等垂直同步。');
-			push('');
+			fileHead = [];
+			fileHead.push('# NekoEngine 性能日志');
+			fileHead.push('');
+			fileHead.push('> 怎么读：每张表只出现在自己的小节下，表内按时间先后排列。最常看三处——');
+			fileHead.push('> 1)「段小结」：每个界面（标题/主菜单/选曲/打歌）一段的总账，先看这里；');
+			fileHead.push('> 2)「每秒采样」：具体卡在哪一秒，看那一行的更新/绘制/等待谁最大；');
+			fileHead.push('> 3)「尖帧」：超过 40ms 的帧逐帧列出，并写清卡在逻辑、渲染还是等垂直同步。');
+			fileHead.push('> 时间列 = 启动后经过的秒数。更新 = 游戏逻辑，绘制 = 渲染，等待 = 等垂直同步（大 = CPU 在等 GPU）。');
+			fileHead.push('');
 			pushBootInfo();
-			
+			mdDirty = true;	// 保证启动头先落一次盘
 			flush();
 		}
 		catch (e:Dynamic)
@@ -305,7 +302,7 @@ class PerfProbe
 			for (i in 0...judgeBuckets.length) judgeBuckets[i] = 0;
 			secStartMs = now;
 			summariesSinceFlush++;
-			if (summariesSinceFlush >= 5) flush();	// 约5秒落盘一次(降低写盘频率; 每2秒一次对打歌是无谓 I/O)
+			if (summariesSinceFlush >= 10) flush();	// 约10秒落盘一次(整篇重写, 太频繁没必要)
 
 			// 内存分解: 每10秒定位堆里的大头(普通贴图/ASTC/资源跟踪量)
 			// D1: 默认关闭 —— 该函数每 10s 遍历整个贴图缓存+读 /proc(1~5ms I/O), 是周期性尖帧的可疑来源;
@@ -325,15 +322,25 @@ class PerfProbe
 		if (segJudgeN > 0)
 		{
 			var avg:Float = segJudgeSum / segJudgeN;
-			judgeCell = segJudgeN + ' 均差' + (avg >= 0 ? '+' : '') + Math.round(avg) + 'ms miss=' + segJudgeMiss;
+			judgeCell = segJudgeN + '次/均差' + (avg >= 0 ? '+' : '') + Math.round(avg) + 'ms'
+				+ (segJudgeMiss > 0 ? '/miss' + segJudgeMiss : '');
 		}
-		var restCell:String = '-';
-		if (segFrames > 0) restCell = '待均' + r1(segWaitMs / segFrames) + ' 脚本均' + r1(segScriptMs / segFrames) + ' 音符均' + r1(segNoteMs / segFrames);
-		pushMdRow('seg', [segName, Math.round(segSec) + 's', '' + Math.round(segFrames / Math.max(1, segSec)),
-			Math.round(segMemPeak) + 'MB', judgeCell,
-			gcTotalCnt > 0 ? gcTotalCnt + '次-' + Math.round(gcTotalMB) + 'MB' : '-',
-			allocSegSecs > 3 ? Math.round(allocSegMB / allocSegSecs) + 'MB/s' : '-',
-			spikeTotal > 0 ? spikeTotal + '(峰' + spikeMaxMs + 'ms)' : '-', restCell]);
+		// 拆成三列分别写, 不再把"待均/脚本均/音符均"塞进同一个格子
+		var waitCell:String = '-';
+		var scriptCell:String = '-';
+		var noteCell:String = '-';
+		if (segFrames > 0)
+		{
+			waitCell = r1(segWaitMs / segFrames);
+			scriptCell = r1(segScriptMs / segFrames);
+			noteCell = r1(segNoteMs / segFrames);
+		}
+		pushMdRow('seg', [segName, '' + Math.round(segSec), '' + Math.round(segFrames / Math.max(1, segSec)),
+			'' + Math.round(segMemPeak), judgeCell,
+			gcTotalCnt > 0 ? gcTotalCnt + '次/' + Math.round(gcTotalMB) + 'MB' : '-',
+			allocSegSecs > 3 ? '' + Math.round(allocSegMB / allocSegSecs) : '-',
+			spikeTotal > 0 ? spikeTotal + '次/' + spikeMaxMs + 'ms' : '-',
+			waitCell, scriptCell, noteCell]);
 
 		// D3: 本段事件统计(高频事件不再逐条刷屏, 总量在这里给)
 		if (evtCounts.keys().hasNext())
@@ -347,6 +354,8 @@ class PerfProbe
 			}
 			evtCounts.clear();
 		}
+
+		flush();	// 段结束时落一次盘, 切歌/退歌后打开日志就能看到完整这一段
 
 		segStartMs = now; segFrames = 0; segMemPeak = 0;
 		segWaitMs = 0; segScriptMs = 0; segNoteMs = 0;
@@ -532,69 +541,117 @@ class PerfProbe
 		return ' 分:' + s;
 	}
 
-	static function push(line:String):Void
-	{
-		#if (sys && mobile)
-		if (filePath == null) return;
-		buffer.push(line);
-		#end
-	}
+	// ===== Markdown 输出 =====
+	// 旧实现是"第一次出现某表时写节标题，之后所有行一律 append 到文件末尾"，
+	// 结果后面再来的旧表行会掉进最后一个节里：谱面事件表混进 fps/内存/GC 行，完全读不懂。
+	// 现在每张表单独缓冲行，落盘时按固定节序整篇重写 —— 每张表只会出现在自己的小节下。
 
-	// ===== Markdown 表格输出: 每张表首次写行前先补节标题+表头 =====
-	static var mdTables:Map<String, Bool> = new Map<String, Bool>();
+	static var fileHead:Array<String> = [];	// 文件开头的说明
+	static var mdRows:Map<String, Array<String>> = new Map();	// 表名 → 该表的行
+	static var mdTrimmed:Map<String, Int> = new Map();	// 表名 → 被裁掉的早期行数
+	static var mdDirty:Bool = false;
+	static var mdSections:Array<String> = ['env', 'seg', 'sec', 'spike', 'event', 'evstat', 'flow', 'mem'];
+
+	// 每张表保留最近多少行(行太多会拖慢整篇重写, 也给文件大小封顶)
+	static function mdCapOf(table:String):Int
+	{
+		return switch (table)
+		{
+			case 'env': 12;
+			case 'seg': 80;
+			case 'sec': 1200;	// 约 20 分钟每秒采样, 再往前只留最近的
+			case 'spike': 400;
+			case 'event': 200;
+			case 'evstat': 200;
+			case 'flow': 600;
+			case 'mem': 120;
+			default: 200;
+		}
+	}
 
 	static function mdHeaderOf(table:String):String
 	{
 		return switch (table)
 		{
 			case 'env': '## 环境\n\n设备与引擎基本信息。\n\n| 项目 | 值 |\n| --- | --- |';
-			case 'sec': '## 每秒采样\n\n每行 = 1 秒的汇总。更新/绘制/等待三列均为「均值/峰值」，单位 ms。\n- 更新 = 游戏逻辑+脚本耗时；绘制 = 渲染耗时；等待 = 等 vsync 的空档（大 = CPU 闲）\n- 脚本/音符 = Lua/HScript 与音符循环每帧耗时均值 ms\n- GC = 本秒回收次数；内存 = 存活/当前(含垃圾)/已预留，单位 MB\n- 备注 = 音画漂移 drift、判定分布、事件聚合等附加信息\n\n| 时间 | 状态 | fps | 更新ms 均/峰 | 绘制ms 均/峰 | 等待ms 均/峰 | 脚本ms | 音符ms | GC次 | 内存MB 存活/当前/预留 | 备注 |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |';
-			case 'spike': '## 尖帧\n\n超过 40ms 的帧逐帧记录（每秒最多 10 条），「堆增量」= 该帧堆内存净增减 MB。\n\n| 时间 | 状态 | 耗时ms | 更新ms | 绘制ms | 等待ms | 堆增量MB |\n| --- | --- | --- | --- | --- | --- | --- |';
-			case 'seg': '## 段小结\n\n每切换一个界面（标题/主菜单/选曲/打歌…）输出一行该段整体表现。\n- 判定列 = 击中数 + 平均偏差(miss 数)；GC 列 = 次数-共回收 MB\n- 尖帧列 = 次数(峰/Peak ms)；其他列 = 等待/脚本/音符的段内均值 ms\n\n| 段 | 时长s | fps均值 | 内存峰值MB | 判定 | GC | 分配速率 | 尖帧 | 其他(均值ms) |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |';
-			case 'evstat': '## 事件统计\n\n谱面事件按段汇总的触发次数（每段最多列 12 个名字）。\n\n| 段 | 事件名 | 触发次数 |\n| --- | --- | --- |';
-			case 'event': '## 谱面事件\n\n谱面前 ' + EVT_LOG_EACH + ' 次逐条记录的原始事件。值1/值2 为事件参数，谱面时间 = 事件在歌内的毫秒位置。\n\n| 时间 | 事件名 | 值1 | 值2 | 谱面时间ms |\n| --- | --- | --- | --- | --- |';
-			case 'flow': '## 流水\n\n加载/GC/音画同步/资源管家等一次性记录。类别见内容列：进歌=进歌阶段耗时，首载=资源首次解码，GC=一次回收，音画=音频同步，池=音符对象池统计。\n\n| 时间 | 类别 | 内容 |\n| --- | --- | --- |';
-			case 'mem': '## 内存分解\n\n堆内贴图 = 进 hxcpp 堆的普通位图（张数/估算MB）；GPU化 = 上传显存不可读纹理（数据不在堆但占 RSS）；ASTC = 压缩纹理张数；跟踪图/音 = Paths 记账的资源数；堆外 = RSS 减堆后的占用（含显存/音频PCM/驱动）。\n\n| 时间 | 堆内贴图 张/MB | GPU化 张/约MB | ASTC张 | 跟踪图/音 | 音频 轨/MB | 曲目 与 RSS-MB | 堆外MB 构成 | 堆内大图Top | 显存大图Top | 常驻对象 |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |';
+			case 'seg': '## 段小结\n\n每切换一个界面（标题 / 主菜单 / 选曲 / 打歌 …）输出一行，讲这一段的整体表现。\n- 判定：这一段打中多少次、平均偏差几毫秒、miss 几次\n- GC：回收几次 / 一共回收多少 MB；尖帧：超过 40ms 的帧数 / 其中最大耗时\n- 等待 / 脚本 / 音符：段内每帧的平均耗时（ms），含义同「每秒采样」\n\n| 界面段 | 时长(s) | 平均fps | 内存峰值(MB) | 判定(次数/平均偏差) | GC(次数/共回收) | 分配速率(MB/s) | 尖帧(次数/峰值) | 等待均ms | 脚本均ms | 音符均ms |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |';
+			case 'sec': '## 每秒采样\n\n每行 = 1 秒的汇总。卡在哪一秒，就看这一行的更新 / 绘制 / 等待谁最大。\n- 更新ms 均/峰：游戏逻辑（含 mod 脚本）每帧耗时，均值/峰值\n- 绘制ms 均/峰：渲染每帧耗时，均值/峰值\n- 等待ms 均/峰：等垂直同步的空档（大 = CPU 在等 GPU，优化逻辑没用）\n- 脚本ms / 音符ms：Lua·HScript 回调 / 音符循环每帧平均耗时\n- GC次：本秒回收次数；内存MB：存活/当前(含垃圾)/已预留\n- 备注：音画漂移 drift、判定分布、事件聚合等附加信息\n\n| 时间 | 状态 | fps | 更新ms 均/峰 | 绘制ms 均/峰 | 等待ms 均/峰 | 脚本ms | 音符ms | GC次 | 内存MB 存活/当前/预留 | 备注 |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |';
+			case 'spike': '## 尖帧\n\n超过 40ms 的帧逐帧列出（每秒最多 10 条），一行 = 一帧，能直接看出这一帧卡在哪段。\n- 耗时ms = 这一帧总时长；更新ms = 逻辑段；绘制ms = 渲染段；等待ms = 等垂直同步\n- 堆增量MB = 这一帧堆内存净增减（正 = 大量分配，负 = 正好回收）\n\n| 时间 | 状态 | 耗时ms | 更新ms | 绘制ms | 等待ms | 堆增量MB |\n| --- | --- | --- | --- | --- | --- | --- |';
+			case 'evstat': '## 事件统计\n\n每个界面段内谱面事件的触发次数（每段最多列 12 个）。\n\n| 界面段 | 事件名 | 触发次数 |\n| --- | --- | --- |';
+			case 'event': '## 谱面事件\n\n每个事件名最多逐条记录前 ' + EVT_LOG_EACH + ' 次（更多次数只在「事件统计」里计数）。\n- 事件名：谱面事件类型\n- 参数1 / 参数2：事件自带参数，含义随事件名不同，常见对照见下\n- 谱面位置ms：该事件在歌曲时间轴上的毫秒位置\n\n参数对照（引擎内置事件）：\n\n| 事件名 | 参数1 | 参数2 |\n| --- | --- | --- |\n| Play Animation | 动画名 | 角色（bf / gf / dad，或 1=bf、2=gf） |\n| Change Character | 角色（bf / dad / gf） | 换成的新角色名 |\n| Alt Idle Animation | 角色（bf / dad / gf） | idle 后缀（空 = 恢复默认） |\n| Add Camera Zoom | 游戏相机缩放增量 | HUD 相机缩放增量 |\n| Camera Follow Pos | 镜头 X 坐标 | 镜头 Y 坐标 |\n| Change Scroll Speed | 滚动速度倍率 | 过渡时长（秒，0 = 立即生效） |\n\nmod 自定义事件（Asbel / Flash Camera / HideUI 等）的参数含义看对应 mod 脚本。\n\n| 时间 | 事件名 | 参数1 | 参数2 | 谱面位置ms |\n| --- | --- | --- | --- | --- |';
+			case 'flow': '## 流水\n\n一次性记录，按发生先后排列。看「类别」列区分：\n- 进歌：进歌流程各阶段耗时（时间列是 +xxxms，相对点歌时刻）\n- 首载：贴图 / 音频第一次解码耗时\n- GC：一次堆回收，内容 = 回收量 + 当帧耗时 + 所在状态\n- 音画：起播对齐实测偏差\n- 堆：进歌结束时的堆回收情况\n\n| 时间 | 类别 | 内容 |\n| --- | --- | --- |';
+			case 'mem': '## 内存分解\n\n每 10 秒一次的内存体检，回答"这些内存到底是谁占的"。\n- 堆内贴图：进 hxcpp 堆的普通位图（张数 / 估算 MB）\n- GPU化：上传显存、数据不在堆但照样占 RSS 的纹理\n- ASTC：压缩纹理张数；跟踪图/音：Paths 记录的资源数\n- 曲目 与 RSS-MB：当前歌曲名与进程真实内存\n- 堆外MB 构成：RSS 减堆之后的占用（显存 ≈ GPU 纹理，音频 ≈ PCM，其他 = 驱动/系统）\n- 堆内大图Top：单张 ≥4MB 的图前 5；显存大图Top：单张 ≥8MB 的显存图前 5\n- 常驻对象：打歌中的音符 / 未生成音符 / 事件 / 当前角色\n\n| 时间 | 堆内贴图 张/MB | GPU化 张/约MB | ASTC张 | 跟踪图/音 | 音频 轨/MB | 曲目 与 RSS-MB | 堆外MB 构成 | 堆内大图Top | 显存大图Top | 常驻对象 |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |';
 			default: null;
 		}
 	}
 
 	static function pushMdRow(table:String, cells:Array<String>):Void
 	{
-		if (!mdTables.exists(table))
-		{
-			var h:String = mdHeaderOf(table);
-			if (h == null) return;
-			mdTables.set(table, true);
-			push(h);
-		}
+		if (mdSections.indexOf(table) < 0) return;	// 表名白名单, 避免每行都拼一遍表头
 		var line:String = '';
 		for (c in cells)
 			line += '| ' + StringTools.replace(c == null ? '-' : c, '|', '/') + ' ';
-		push(line + '|');
+		line += '|';
+		var rows:Array<String> = mdRows.get(table);
+		if (rows == null)
+		{
+			rows = [];
+			mdRows.set(table, rows);
+		}
+		rows.push(line);
+		var cap:Int = mdCapOf(table);
+		if (cap > 0 && rows.length > cap)
+		{
+			var over:Int = rows.length - cap;
+			rows.splice(0, over);
+			mdTrimmed.set(table, (mdTrimmed.exists(table) ? mdTrimmed.get(table) : 0) + over);
+		}
+		mdDirty = true;
 	}
 
 	static function flush():Void
 	{
 		#if (sys && mobile)
-		if (filePath == null || buffer.length == 0) return;
+		if (filePath == null || !mdDirty) return;
 		#if cpp
 		var h0:Float = heapMB();
 		#end
 		try
 		{
-			if (out == null) out = File.append(filePath, false);
-			for (line in buffer)
-				out.writeString(line + '\n');
-			out.flush();
-			buffer.resize(0);
+			var sb:StringBuf = new StringBuf();
+			for (line in fileHead)
+			{
+				sb.add(line);
+				sb.add('\n');
+			}
+			for (table in mdSections)
+			{
+				var rows:Array<String> = mdRows.get(table);
+				if (rows == null || rows.length == 0) continue;
+				var head:String = mdHeaderOf(table);
+				if (head == null) continue;
+				sb.add(head);
+				sb.add('\n\n');
+				var trimmed:Int = (mdTrimmed.exists(table) ? mdTrimmed.get(table) : 0);
+				if (trimmed > 0)
+				{
+					sb.add('（更早的 ' + trimmed + ' 行已省略，只保留最近 ' + rows.length + ' 行）');
+					sb.add('\n\n');
+				}
+				for (row in rows)
+				{
+					sb.add(row);
+					sb.add('\n');
+				}
+				sb.add('\n');
+			}
+			File.saveContent(filePath, sb.toString());
+			mdDirty = false;
 			summariesSinceFlush = 0;
 		}
 		catch (e:Dynamic)
 		{
-			// 磁盘出错就停用, 避免每帧异常
-			buffer.resize(0);
-			enabled = false;
+			enabled = false;	// 写盘出错就停用, 避免反复异常
 		}
 		#if cpp
 		addAlloc('日志', h0);
@@ -789,7 +846,7 @@ class PerfProbe
 		if (!rssFailLogged)
 		{
 			rssFailLogged = true;
-			push('[' + fmt(Timer.stamp() * 1000) + '] rss读取失败(两种途径均不可用)');
+			pushMdRow('flow', ['-', 'rss', '进程内存读取失败(两种途径均不可用)']);
 		}
 		#end
 		return -1;

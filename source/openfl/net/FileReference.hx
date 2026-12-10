@@ -608,7 +608,9 @@ class FileReference extends EventDispatcher
 		#elseif android
 		try
 		{
-			var mimeType = "application/json";
+			// 以前这里写死 application/json, SAF 选择器只认 json 文件, 图片全部变灰无法点选。
+			// 现在按 typeFilter 的扩展名推出 MIME 大类(image/* / audio/* / video/*), 推不出就 */* 交给系统全选。
+			var mimeType:String = __mimeTypeForFilters(typeFilter);
 			var jniCall = JNI.createStaticMethod("mobile/backend/java/FileUtils", "browseFiles", "(Ljava/lang/String;Lorg/haxe/lime/HaxeObject;)V");
 
 			jniCall(mimeType, this);
@@ -669,6 +671,36 @@ class FileReference extends EventDispatcher
 		this.size = this.data.length;
 
 		dispatchEvent(new Event(Event.SELECT));
+	}
+
+	// 由 FileFilter 的扩展名推导 SAF 需要的 MIME 类型:
+	// '*.png;*.jpg;*.jpeg' → image/*; 同一过滤器里混了图片和音频 → */*(交给系统全选)。
+	@:noCompletion private static function __mimeTypeForFilters(typeFilter:Array<FileFilter>):String
+	{
+		if (typeFilter == null || typeFilter.length == 0) return "*/*";
+		var group:String = null;
+		for (f in typeFilter)
+		{
+			if (f == null || f.extension == null) continue;
+			for (raw in f.extension.split(";"))
+			{
+				var ext:String = raw.trim().toLowerCase();
+				if (StringTools.startsWith(ext, "*.")) ext = ext.substr(2);
+				else if (StringTools.startsWith(ext, ".")) ext = ext.substr(1);
+				if (ext.length == 0 || ext.indexOf("*") >= 0) return "*/*";
+				var g:String = switch (ext)
+				{
+					case "png" | "jpg" | "jpeg" | "gif" | "bmp" | "webp" | "heic" | "heif": "image";
+					case "mp3" | "ogg" | "wav" | "flac" | "m4a" | "aac" | "opus": "audio";
+					case "mp4" | "webm" | "mkv" | "mov" | "avi" | "3gp": "video";
+					default: "other";
+				}
+				if (g == "other") return "*/*";	// 无法归类: 不限制, 避免又出现全灰
+				if (group == null) group = g;
+				else if (group != g) return "*/*";
+			}
+		}
+		return group == null ? "*/*" : group + "/*";
 	}
 	#end
 
