@@ -71,6 +71,33 @@ jobs:
         run: |
           find export/release/android/obj -print0 2>/dev/null | xargs -0 touch -d "@$(( $(date +%s) + 21600 ))" || true
 
+      - name: Gradle mirror (Maven Central rate-limit workaround)
+        run: |
+          # Maven Central 对 runner 共享 IP 429 限流, 用 init script 走阿里云镜像(再兜底官方仓库)
+          mkdir -p "$HOME/.gradle"
+          cat > "$HOME/.gradle/init.gradle" <<'EOF'
+          allprojects {
+              repositories {
+                  maven { url 'https://maven.aliyun.com/repository/central' }
+                  maven { url 'https://maven.aliyun.com/repository/google' }
+                  maven { url 'https://maven.aliyun.com/repository/gradle-plugin' }
+                  maven { url 'https://repo.maven.apache.org/maven2' }
+                  maven { url 'https://dl.google.com/dl/android/maven2/' }
+              }
+          }
+          settingsEvaluated { settings ->
+              settings.pluginManagement {
+                  repositories {
+                      maven { url 'https://maven.aliyun.com/repository/gradle-plugin' }
+                      maven { url 'https://maven.aliyun.com/repository/central' }
+                      maven { url 'https://repo.maven.apache.org/maven2' }
+                      gradlePluginPortal()
+                      maven { url 'https://dl.google.com/dl/android/maven2/' }
+                  }
+              }
+          }
+          EOF
+
       - name: Compile
         run: haxelib run lime build android -release
 
