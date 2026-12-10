@@ -107,7 +107,8 @@ class OptionsState extends MusicBeatState
 		optionsByCat.set('图像设置', buildGraphics());
 
 		// 背景: 菜单图 + 暗色罩(毛玻璃卡片需要透出背景才有"磨砂"感)
-		bg = new FlxSprite(-80).loadGraphic(Paths.image('menuBG'));
+		var __bgG = Paths.menuBackground();
+		bg = new FlxSprite(-80).loadGraphic(__bgG != null ? __bgG : Paths.image('menuBG'));	// 自定义背景(backgrounds/menu.png)优先	// 自定义背景(backgrounds/menu.png)优先
 		bg.antialiasing = ClientPrefs.data.antialiasing;
 		bg.setGraphicSize(Std.int(bg.width * 1.175));
 		bg.updateHitbox();

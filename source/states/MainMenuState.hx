@@ -78,7 +78,8 @@ class MainMenuState extends MusicBeatState
 		persistentUpdate = persistentDraw = true;
 
 		// ===== 背景 + MD3 暗色罩层 =====
-		var bg:FlxSprite = new FlxSprite(-80).loadGraphic(Paths.image('menuBG'));
+		var __bgG = Paths.menuBackground();
+		var bg:FlxSprite = new FlxSprite(-80).loadGraphic(__bgG != null ? __bgG : Paths.image('menuBG'));	// 自定义背景(backgrounds/menu.png)优先	// 自定义背景(backgrounds/menu.png)优先
 		bg.antialiasing = ClientPrefs.data.antialiasing;
 		bg.setGraphicSize(Std.int(bg.width * 1.175));
 		bg.updateHitbox();

@@ -135,7 +135,8 @@ class FreeplayState extends MusicBeatState
 		Mods.loadTopMod();
 
 		// ===== 背景 + 罩层 =====
-		bg = new FlxSprite().loadGraphic(Paths.image('menuDesat'));
+		var __bgG = Paths.menuBackground();
+		bg = new FlxSprite().loadGraphic(__bgG != null ? __bgG : Paths.image('menuDesat'));	// 自定义背景(backgrounds/menu.png)优先	// 自定义背景(backgrounds/menu.png)优先
 		bg.antialiasing = ClientPrefs.data.antialiasing;
 		add(bg);
 		bg.screenCenter();

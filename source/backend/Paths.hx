@@ -28,6 +28,7 @@ import haxe.Json;
 
 #if MODS_ALLOWED
 import backend.Mods;
+import mobile.backend.StorageSystem;
 #end
 
 class Paths
@@ -426,6 +427,56 @@ class Paths
 	}
 
 	public static var currentTrackedAssets:Map<String, FlxGraphic> = [];
+
+	// ===== 自定义菜单背景: <StorageSystem>/backgrounds/menu.png|jpg|jpeg (读谱器同款玩法) =====
+	// 命中后与 Paths.image 一样进缓存/纹理管家, 生命周期与内置背景完全一致; 未命中返回 null 由调用方回退。
+	static var customBgPath:String = null;
+
+	public static function menuBackground():FlxGraphic
+	{
+		#if MODS_ALLOWED
+		if (customBgPath == null)
+		{
+			var base:String = StorageSystem.getDirectory() + 'backgrounds/';
+			for (ext in ['png', 'jpg', 'jpeg'])
+			{
+				var f:String = base + 'menu.' + ext;
+				if (FileSystem.exists(f)) { customBgPath = f; break; }
+			}
+			if (customBgPath == null) customBgPath = '';	// 找不到也缓存住, 避免每次切菜单都扫盘
+		}
+		if (customBgPath.length > 0)
+		{
+			var key:String = 'custom/menu';
+			var cached = currentTrackedAssets.get(key);
+			if (cached != null)
+			{
+				localTrackedAssets.set(key, true);
+				texTouch(key);
+				return cached;
+			}
+			try
+			{
+				var t0:Float = haxe.Timer.stamp() * 1000;
+				var bmp:BitmapData = BitmapData.fromFile(customBgPath);
+				if (bmp != null)
+				{
+					var g:FlxGraphic = FlxGraphic.fromBitmapData(bmp, false, key);
+					g.persist = true;
+					currentTrackedAssets.set(key, g);
+					localTrackedAssets.set(key, true);
+					logSlowLoad('自定义背景', customBgPath, haxe.Timer.stamp() * 1000 - t0);
+					return g;
+				}
+			}
+			catch (e:Dynamic)
+			{
+				customBgPath = '';	// 文件坏了就不再尝试
+			}
+		}
+		#end
+		return null;
+	}
 	
 	static public function image(key:String, ?library:String = null, ?allowGPU:Bool = true):FlxGraphic
 	{
