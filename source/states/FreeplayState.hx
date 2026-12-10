@@ -32,10 +32,13 @@ class FreeplayState extends MusicBeatState
 
 	// UI布局常量
 	var listX:Float = 36;
-	var rowH:Float = 56;
+	var rowW:Float = 764;
+	var rowH:Float = 64;
 	var rowGap:Float = 10;
-	var listY:Float = 240;	// 选中卡片的纵向位置(过高压回按钮)
-	var _drawDistance:Int = 5;
+	var listY:Float = 232;	// 选中卡片的纵向位置(过高压回按钮)
+	var listTop:Float = 94;	// 列表可视区上边界(别盖住标题)
+	var listBottom:Float = 642;	// 列表可视区下边界(别盖住玩法调整按钮)
+	var _drawDistance:Int = 4;
 
 	private static var curSelected:Int = 0;
 	var lerpSelected:Float = 0;
@@ -51,6 +54,7 @@ class FreeplayState extends MusicBeatState
 	// 详情面板
 	var panelX:Float = 830;
 	var panelW:Float = 414;
+	var panelH:Float = 584;
 	var panelY:Float = 100;
 	var songNameText:FlxText;
 	var charNameText:FlxText;
@@ -82,6 +86,26 @@ class FreeplayState extends MusicBeatState
 	private var instPlaying:Int = -1;
 	public static var vocals:FlxSound = null;
 	var holdTime:Float = 0;
+
+	// ===== 顶部标题与列表装饰 =====
+	var rowBar:Array<FlxSprite> = [];		// 每行的歌曲主题色小竖条
+	var rowK:Array<Float> = [];			// 行出现进度 0→1
+	var rowSeen:Array<Bool> = [];			// 该行是否已经出现过(只有第一次出现才做淡入)
+	var rowDelay:Array<Float> = [];		// 行出现延迟(秒)
+	var titleText:FlxText;
+	var hintText:FlxText;
+	var titleLine:FlxSprite;
+	var listAccent:FlxSprite;			// 选中位置标记(固定, 卡片从上面滚过)
+
+	// ===== 详情面板装饰与动画 =====
+	var diffChip:FlxSprite;			// 难度分段底
+	var statBestCard:FlxSprite;
+	var statAccCard:FlxSprite;
+	var panelDivider:FlxSprite;
+	var panelSprites:Array<FlxSprite> = [];
+	var panelK:Float = 0;				// 面板入场 0→1
+	var detK:Float = 1;				// 详情内容刷新淡入
+	var accentPulse:Float = 0;			// 选中标记脉冲
 
 	var bg:FlxSprite;
 	var intendedColor:Int;
@@ -159,29 +183,62 @@ class FreeplayState extends MusicBeatState
 		backIcon.color = 0xFFFFFFFF;
 		add(backIcon);
 
+		// ===== 标题区 =====
+		titleText = new FlxText(104, 18, 0, '自由游戏', 24);
+		titleText.setFormat(Paths.font('vcr.ttf'), 24, MD3Theme.onSurface);
+		add(titleText);
+		titleLine = new FlxSprite(106, 52);
+		titleLine.pixels = MD3Rounded.createBitmap(34, 3, 1);
+		titleLine.color = MD3Theme.primary;
+		titleLine.alpha = 0.8;
+		add(titleLine);
+		hintText = new FlxText(104, 62, 0, '', 12);
+		hintText.setFormat(Paths.font('vcr.ttf'), 12, MD3Theme.onSurfaceVariant);
+		hintText.alpha = 0.8;
+		hintText.text = '共 ' + songs.length + ' 首 · 上下滑动选歌, 再点一次开始';
+		add(hintText);
+
 		// ===== 歌曲卡片列表 =====
+		rowK = [for (i in 0...songs.length) 0.0];
+		rowDelay = [for (i in 0...songs.length) 0.0];
+		rowSeen = [for (i in 0...songs.length) false];
+
+		// 选中位置标记: 固定在选中行的位置, 卡片从它上面滚过去
+		listAccent = new FlxSprite(listX - 16, listY + (rowH - 44) / 2);
+		listAccent.pixels = MD3Rounded.createBitmap(4, 44, 2);
+		listAccent.color = MD3Theme.primary;
+		listAccent.origin.set(2, 22);
+		add(listAccent);
+
 		for (i in 0...songs.length)
 		{
 			var cy:Float = listY + i * (rowH + rowGap);
 
 			var card:FlxSprite = new FlxSprite(listX, cy);
-			card.pixels = FrostPanel.skin(764, rowH, 12);
+			card.pixels = FrostPanel.skin(rowW, rowH, 14);
 			card.color = MD3Theme.surfaceContainer;
-			card.alpha = FrostPanel.cardAlpha(0.85);
+			card.alpha = 0;
 			card.visible = card.active = false;
 			add(card);
 			cards.push(card);
 
-			// 用户要求: 列表行不再显示曲目icon, 不再创建 HealthIcon
+			// 歌曲主题色小竖条(周配色), 让列表一眼能区分不同周
+			var bar:FlxSprite = new FlxSprite(listX + 16, cy + (rowH - 30) / 2);
+			bar.pixels = MD3Rounded.createBitmap(4, 30, 2);
+			bar.color = songs[i].color;
+			bar.alpha = 0;
+			bar.visible = false;
+			add(bar);
+			rowBar.push(bar);
 
-			var nameT:FlxText = new FlxText(listX + 16, cy + 15, 0, songs[i].songName, 20);
+			var nameT:FlxText = new FlxText(listX + 34, cy + 17, 0, songs[i].songName, 20);
 			nameT.setFormat(Paths.font('vcr.ttf'), 20, MD3Theme.onSurface);
-			nameT.scale.set(Math.min(1, 558 / Math.max(1, nameT.width)), 1);	// 超宽歌名压缩(原版行为)
+			nameT.scale.set(Math.min(1, 520 / Math.max(1, nameT.width)), 1);	// 超宽歌名压缩(原版行为)
 			nameT.visible = nameT.active = false;
 			add(nameT);
 			nameTexts.push(nameT);
 
-			var bestT:FlxText = new FlxText(listX + 764 - 150, cy + 19, 138, '', 14);
+			var bestT:FlxText = new FlxText(listX + rowW - 174, cy + 23, 150, '', 14);
 			bestT.setFormat(Paths.font('vcr.ttf'), 14, MD3Theme.onSurfaceVariant, RIGHT);
 			bestT.visible = bestT.active = false;
 			add(bestT);
@@ -191,83 +248,129 @@ class FreeplayState extends MusicBeatState
 
 		// ===== 右侧详情面板 =====
 		panelCard = new FlxSprite(panelX, panelY);
-		panelCard.pixels = FrostPanel.skin(panelW, 584, 22);
+		panelCard.pixels = FrostPanel.skin(panelW, panelH, 24);
 		panelCard.color = MD3Theme.surfaceContainer;
-		panelCard.alpha = FrostPanel.cardAlpha(0.9);
+		panelCard.alpha = 0;
 		add(panelCard);
+		panelSprites.push(panelCard);
 
-		songNameText = new FlxText(panelX + 16, panelY + 22, panelW - 32, songs[curSelected].songName, 26);
+		songNameText = new FlxText(panelX + 16, panelY + 26, panelW - 32, songs[curSelected].songName, 26);
 		songNameText.setFormat(Paths.font('vcr.ttf'), 26, MD3Theme.onSurface, CENTER);
 		add(songNameText);
 
-		charNameText = new FlxText(panelX + 16, panelY + 140, panelW - 32, songs[curSelected].songCharacter, 14);
-		charNameText.setFormat(Paths.font('vcr.ttf'), 14, MD3Theme.onSurfaceVariant, CENTER);
+		charNameText = new FlxText(panelX + 16, panelY + 64, panelW - 32, songs[curSelected].songCharacter, 13);
+		charNameText.setFormat(Paths.font('vcr.ttf'), 13, MD3Theme.onSurfaceVariant, CENTER);
 		add(charNameText);
 
-		// 难度分段: ◀ 名称 ▶
-		diffLBtn = new FlxSprite(panelX + 48, panelY + 180);
-		diffLBtn.pixels = FrostPanel.skin(44, 44, 12);
-		diffLBtn.color = MD3Theme.primaryContainer;
+		panelDivider = new FlxSprite(panelX + 26, panelY + 92).makeGraphic(Std.int(panelW - 52), 1, MD3Theme.outline);
+		panelDivider.alpha = 0.32;
+		add(panelDivider);
+
+		var diffLabel:FlxText = new FlxText(panelX + 16, panelY + 102, panelW - 32, '难度', 12);
+		diffLabel.setFormat(Paths.font('vcr.ttf'), 12, MD3Theme.onSurfaceVariant, CENTER);
+		add(diffLabel);
+		panelExtras.push(diffLabel);
+
+		// 难度分段控件: 一条胶囊底 + 左右箭头 + 中间难度名
+		diffChip = new FlxSprite(panelX + 40, panelY + 122);
+		diffChip.pixels = FrostPanel.skin(panelW - 80, 46, 15);
+		diffChip.color = MD3Theme.surfaceContainerHigh;
+		add(diffChip);
+		panelSprites.push(diffChip);
+
+		// 箭头用透明热区(有尺寸可点, 不画东西), 视觉由文本箭头承担
+		diffLBtn = new FlxSprite(panelX + 40, panelY + 122).makeGraphic(46, 46, 0x00000000);
 		add(diffLBtn);
-		var diffLText:FlxText = new FlxText(0, 0, 0, '<', 22);
-		diffLText.setFormat(Paths.font('vcr.ttf'), 22, MD3Theme.onPrimaryContainer, CENTER);
-		diffLText.setPosition(diffLBtn.x + (44 - diffLText.width) / 2, diffLBtn.y + 10);
+		diffRBtn = new FlxSprite(panelX + panelW - 86, panelY + 122).makeGraphic(46, 46, 0x00000000);
+		add(diffRBtn);
+
+		var diffLText:FlxText = new FlxText(panelX + 40, panelY + 133, 46, '<', 20);
+		diffLText.setFormat(Paths.font('vcr.ttf'), 20, MD3Theme.onSurfaceVariant, CENTER);
 		add(diffLText);
 		panelExtras.push(diffLText);
-
-		diffRBtn = new FlxSprite(panelX + panelW - 92, panelY + 180);
-		diffRBtn.pixels = FrostPanel.skin(44, 44, 12);
-		diffRBtn.color = MD3Theme.primaryContainer;
-		add(diffRBtn);
-		var diffRText:FlxText = new FlxText(0, 0, 0, '>', 22);
-		diffRText.setFormat(Paths.font('vcr.ttf'), 22, MD3Theme.onPrimaryContainer, CENTER);
-		diffRText.setPosition(diffRBtn.x + (44 - diffRText.width) / 2, diffRBtn.y + 10);
+		var diffRText:FlxText = new FlxText(panelX + panelW - 86, panelY + 133, 46, '>', 20);
+		diffRText.setFormat(Paths.font('vcr.ttf'), 20, MD3Theme.onSurfaceVariant, CENTER);
 		add(diffRText);
 		panelExtras.push(diffRText);
 
-		diffNameText = new FlxText(panelX + 100, panelY + 190, panelW - 200, '', 20);
+		diffNameText = new FlxText(panelX + 96, panelY + 134, panelW - 192, '', 20);
 		diffNameText.setFormat(Paths.font('vcr.ttf'), 20, MD3Theme.onSurface, CENTER);
 		add(diffNameText);
 
-		var bestLabel:FlxText = new FlxText(panelX + 16, panelY + 252, panelW - 32, '个人最佳', 14);
-		bestLabel.setFormat(Paths.font('vcr.ttf'), 14, MD3Theme.onSurfaceVariant, CENTER);
+		// 两块统计卡: 最佳成绩 / 准确率
+		var statW:Float = (panelW - 32 - 12) / 2;
+		var statBestX:Float = panelX + 16;
+		var statAccX:Float = panelX + 16 + statW + 12;
+
+		statBestCard = new FlxSprite(statBestX, panelY + 186);
+		statBestCard.pixels = FrostPanel.skin(statW, 98, 16);
+		statBestCard.color = MD3Theme.surfaceContainerHigh;
+		add(statBestCard);
+		panelSprites.push(statBestCard);
+
+		var bestLabel:FlxText = new FlxText(statBestX, panelY + 198, statW, '最佳成绩', 12);
+		bestLabel.setFormat(Paths.font('vcr.ttf'), 12, MD3Theme.onSurfaceVariant, CENTER);
 		add(bestLabel);
 		panelExtras.push(bestLabel);
 
-		bestValueText = new FlxText(panelX + 16, panelY + 274, panelW - 32, '0', 26);
-		bestValueText.setFormat(Paths.font('vcr.ttf'), 26, MD3Theme.onSurface, CENTER);
+		bestValueText = new FlxText(statBestX, panelY + 220, statW, '0', 30);
+		bestValueText.setFormat(Paths.font('vcr.ttf'), 30, MD3Theme.onSurface, CENTER);
 		add(bestValueText);
 
-		ratingText = new FlxText(panelX + 16, panelY + 310, panelW - 32, '', 16);
-		ratingText.setFormat(Paths.font('vcr.ttf'), 16, MD3Theme.onSurfaceVariant, CENTER);
+		statAccCard = new FlxSprite(statAccX, panelY + 186);
+		statAccCard.pixels = FrostPanel.skin(statW, 98, 16);
+		statAccCard.color = MD3Theme.surfaceContainerHigh;
+		add(statAccCard);
+		panelSprites.push(statAccCard);
+
+		var accLabel:FlxText = new FlxText(statAccX, panelY + 198, statW, '准确率', 12);
+		accLabel.setFormat(Paths.font('vcr.ttf'), 12, MD3Theme.onSurfaceVariant, CENTER);
+		add(accLabel);
+		panelExtras.push(accLabel);
+
+		ratingText = new FlxText(statAccX, panelY + 226, statW, '0.00%', 24);
+		ratingText.setFormat(Paths.font('vcr.ttf'), 24, MD3Theme.onSurface, CENTER);
 		add(ratingText);
 
 		// 试听 / 清分
-		listenBtn = new FlxSprite(panelX + 16, panelY + 344);
-		listenBtn.pixels = FrostPanel.skin((panelW - 48) / 2, 44, 12);
+		listenBtn = new FlxSprite(panelX + 16, panelY + 302);
+		listenBtn.pixels = FrostPanel.skin(statW, 48, 14);
 		listenBtn.color = MD3Theme.surfaceContainerHigh;
 		add(listenBtn);
+		panelSprites.push(listenBtn);
+
 		listenText = new FlxText(0, 0, 0, '试听', 18);
 		listenText.setFormat(Paths.font('vcr.ttf'), 18, MD3Theme.onSurface, CENTER);
-		listenText.setPosition(listenBtn.x + (listenBtn.width - listenText.width) / 2, listenBtn.y + 12);
+		listenText.setPosition(listenBtn.x + (listenBtn.width - listenText.width) / 2, listenBtn.y + 14);
 		add(listenText);
 		panelExtras.push(listenText);
 
-		resetBtn = new FlxSprite(panelX + 32 + (panelW - 48) / 2, panelY + 344);
-		resetBtn.pixels = FrostPanel.skin((panelW - 48) / 2, 44, 12);
+		resetBtn = new FlxSprite(statAccX, panelY + 302);
+		resetBtn.pixels = FrostPanel.skin(statW, 48, 14);
 		resetBtn.color = MD3Theme.surfaceContainerHigh;
 		add(resetBtn);
+		panelSprites.push(resetBtn);
+
 		var resetText:FlxText = new FlxText(0, 0, 0, '清分数', 18);
 		resetText.setFormat(Paths.font('vcr.ttf'), 18, MD3Theme.onSurface, CENTER);
-		resetText.setPosition(resetBtn.x + (resetBtn.width - resetText.width) / 2, resetBtn.y + 12);
+		resetText.setPosition(resetBtn.x + (resetBtn.width - resetText.width) / 2, resetBtn.y + 14);
 		add(resetText);
 		panelExtras.push(resetText);
 
+		// 底部操作提示
+		var playHint:FlxText = new FlxText(panelX + 16, panelY + 462, panelW - 32, '空格 试听　·　回车 开始　·　ESC 返回', 12);
+		playHint.setFormat(Paths.font('vcr.ttf'), 12, MD3Theme.onSurfaceVariant, CENTER);
+		playHint.alpha = 0.55;
+		add(playHint);
+		panelExtras.push(playHint);
+
 		// ▶ 开始大按钮
-		playBtn = new FlxSprite(panelX + 16, panelY + 504);
-		playBtn.pixels = MD3Rounded.createBitmap(panelW - 32, 64, 16);
+		playBtn = new FlxSprite(panelX + 16, panelY + 492);
+		playBtn.pixels = MD3Rounded.createBitmap(Std.int(panelW - 32), 64, 18);
 		playBtn.color = MD3Theme.primary;
 		add(playBtn);
+		panelSprites.push(playBtn);
+
 		var playText:FlxText = new FlxText(0, 0, 0, '开始', 24);
 		playText.setFormat(Paths.font('vcr.ttf'), 24, MD3Theme.onPrimary, CENTER);
 		playText.setPosition(playBtn.x + (playBtn.width - playText.width) / 2, playBtn.y + 18);
@@ -514,6 +617,7 @@ class FreeplayState extends MusicBeatState
 
 		refreshDetail();
 		refreshRowScores();
+		detK = 0.6;
 		missingText.visible = false;
 		missingTextBG.visible = false;
 	}
@@ -550,6 +654,8 @@ class FreeplayState extends MusicBeatState
 		}
 
 		refreshListVisuals();
+		detK = 0.45;		// 详情内容重新淡入
+		accentPulse = 1;
 
 		Mods.currentModDirectory = songs[curSelected].folder;
 		PlayState.storyWeek = songs[curSelected].week;
@@ -575,11 +681,10 @@ class FreeplayState extends MusicBeatState
 
 	function refreshListVisuals():Void
 	{
+		// 卡片颜色/透明度在 updateCards 里逐帧缓动(选中要滑过去, 直接切会很跳)
 		for (i in 0...cards.length)
 		{
 			var sel:Bool = (i == curSelected);
-			cards[i].color = sel ? MD3Theme.primaryContainer : MD3Theme.surfaceContainer;
-			cards[i].alpha = sel ? 1.0 : FrostPanel.cardAlpha(0.85);
 			nameTexts[i].color = sel ? MD3Theme.onSurface : MD3Theme.onSurfaceVariant;
 		}
 	}
@@ -592,6 +697,7 @@ class FreeplayState extends MusicBeatState
 	public function setDetailPanelVisible(v:Bool):Void
 	{
 		panelCard.visible = v;
+		panelDivider.visible = v;
 		songNameText.visible = v;
 		charNameText.visible = v;
 		diffLBtn.visible = v;
@@ -599,11 +705,10 @@ class FreeplayState extends MusicBeatState
 		diffNameText.visible = v;
 		bestValueText.visible = v;
 		ratingText.visible = v;
-		listenBtn.visible = v;
-		resetBtn.visible = v;
-		playBtn.visible = v;
+		for (sp in panelSprites)
+			if (sp != null) sp.visible = v;
 		for (t in panelExtras)
-			t.visible = v;
+			if (t != null) t.visible = v;
 	}
 
 	function refreshDetail():Void
@@ -627,24 +732,62 @@ class FreeplayState extends MusicBeatState
 			setRowVisible(i, false);
 		_lastVisibles = [];
 
-		var min:Int = Math.round(Math.max(0, Math.min(songs.length, lerpSelected - _drawDistance)));
-		var max:Int = Math.round(Math.max(0, Math.min(songs.length, lerpSelected + _drawDistance)));
-		for (i in min...max)
+		var minIdx:Int = Math.round(Math.max(0, Math.min(songs.length, lerpSelected - _drawDistance)));
+		var maxIdx:Int = Math.round(Math.max(0, Math.min(songs.length, lerpSelected + _drawDistance)));
+		for (i in minIdx...maxIdx)
 		{
-			setRowVisible(i, true);
 			var cy:Float = listY + (i - lerpSelected) * (rowH + rowGap);
+			// 列表可视区裁剪: 滚出上下边界的行直接隐藏, 不会盖住标题和左下按钮
+			var inView:Bool = (cy + rowH > listTop && cy < listBottom);
+			setRowVisible(i, inView);
+			if (!inView)
+			{
+				_lastVisibles.push(i);
+				continue;
+			}
 			cards[i].y = cy;
-			nameTexts[i].y = cy + 15;
-			bestTexts[i].y = cy + 19;
+			nameTexts[i].y = cy + 17;
+			bestTexts[i].y = cy + 23;
+			if (rowBar[i] != null) rowBar[i].y = cy + (rowH - 30) / 2;
 			_lastVisibles.push(i);
+
+			// 出现动画
+			if (rowDelay[i] > 0) rowDelay[i] -= elapsed;
+			else if (rowK[i] < 1)
+			{
+				rowK[i] += (1 - rowK[i]) * (1 - Math.exp(-elapsed * 12));
+				if (rowK[i] > 0.99) rowK[i] = 1;
+			}
+
+			var k:Float = rowK[i];
+			var sel:Bool = (i == curSelected);
+			cards[i].alpha = (sel ? 1.0 : FrostPanel.cardAlpha(0.85)) * k;
+			// 选中卡片颜色平滑过渡(不是硬切), 滚动时看着更顺
+			var targetCol:Int = sel ? MD3Theme.primaryContainer : MD3Theme.surfaceContainer;
+			cards[i].color = FlxColor.interpolate(cards[i].color, targetCol, 1 - Math.exp(-elapsed * 14));
+			nameTexts[i].alpha = (sel ? 1 : 0.8) * k;
+			bestTexts[i].alpha = (sel ? 0.9 : 0.58) * k;
+			if (rowBar[i] != null) rowBar[i].alpha = (sel ? 1 : 0.45) * k;
 		}
 	}
 
 	function setRowVisible(i:Int, v:Bool):Void
 	{
+		if (v && !cards[i].visible && !rowSeen[i])
+		{
+			// 第一次出现: 从透明淡入, 离选中行越远出现得越晚(错峰)
+			rowSeen[i] = true;
+			rowK[i] = 0;
+			rowDelay[i] = Math.abs(i - curSelected) * 0.025;
+		}
 		cards[i].visible = cards[i].active = v;
 		nameTexts[i].visible = nameTexts[i].active = v;
 		bestTexts[i].visible = bestTexts[i].active = v;
+		if (rowBar[i] != null)
+		{
+			rowBar[i].visible = v;
+			rowBar[i].active = v;
+		}
 	}
 
 	override function update(elapsed:Float)
@@ -653,6 +796,41 @@ class FreeplayState extends MusicBeatState
 		{
 			FlxG.sound.music.volume += 0.5 * FlxG.elapsed;
 		}
+
+		// ===== 面板入场 / 详情刷新淡入 =====
+		if (panelK < 1)
+		{
+			panelK += (1 - panelK) * (1 - Math.exp(-elapsed * 9));
+			if (panelK > 0.995) panelK = 1;
+			for (sp in panelSprites)
+				if (sp != null && sp != panelCard) sp.alpha = panelK;
+			panelCard.alpha = FrostPanel.cardAlpha(0.9) * panelK;
+			panelDivider.alpha = 0.32 * panelK;
+		}
+		if (detK < 1)
+		{
+			detK += (1 - detK) * (1 - Math.exp(-elapsed * 14));
+			if (detK > 0.995) detK = 1;
+		}
+		// 只让"会变的内容"跟着换歌淡入; 按钮/提示文字不跟着闪, 免得点一下就抖
+		var swapA:Float = panelK * detK;
+		songNameText.alpha = swapA;
+		charNameText.alpha = swapA;
+		bestValueText.alpha = swapA;
+		ratingText.alpha = swapA;
+		diffNameText.alpha = swapA;
+		for (t in panelExtras)
+			if (t != null) t.alpha = panelK;
+
+		// 选中位置标记: 换歌时轻轻弹一下
+		if (accentPulse > 0)
+		{
+			accentPulse -= elapsed * 3.5;
+			if (accentPulse < 0) accentPulse = 0;
+			var sc:Float = 1 + 0.45 * accentPulse;
+			listAccent.scale.set(sc, sc);
+		}
+
 		lerpScore = Math.floor(FlxMath.lerp(intendedScore, lerpScore, Math.exp(-elapsed * 24)));
 		lerpRating = FlxMath.lerp(intendedRating, lerpRating, Math.exp(-elapsed * 12));
 
@@ -688,7 +866,7 @@ class FreeplayState extends MusicBeatState
 				while(ratingSplit[1].length < 2) { //Less than 2 decimals in it, add decimals then
 					ratingSplit[1] += '0';
 				}
-				ratingText.text = '准确率 ' + ratingSplit.join('.') + '%';
+				ratingText.text = ratingSplit.join('.') + '%';
 			}
 
 			if(songs.length > 1)

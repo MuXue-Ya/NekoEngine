@@ -2,74 +2,72 @@ package debug;
 
 import backend.PerfProbe;
 import flixel.FlxG;
-import openfl.display.Bitmap;
-import openfl.display.BitmapData;
 import openfl.display.Shape;
 import openfl.display.Sprite;
-import openfl.geom.Rectangle;
 import openfl.text.TextField;
 import openfl.text.TextFormat;
 import openfl.system.System;
 
 /**
-	引擎信息显示器: 引擎名+版本 / 帧数+曲线 / 内存+曲线 / GC堆+曲线
-	布局与原版完全一致, 仅在背后加了一层圆角卡片与行分隔线, 并微调了曲线配色。
+	引擎信息面板(屏幕空间, 画在游戏画布之外的最上层):
+	  标题 / 大号帧数 + 状态点 / 帧数曲线 / 内存 + 曲线 / GC 堆 + 曲线
+	设计: 深色半透明圆角卡片 + 极淡描边 + 顶部高光, 曲线改为"面积填充 + 折线"的走势图,
+	比原来的柱状图更干净; 数值改变时只重画曲线, 文本 200ms 刷一次, 开销与旧版相当。
 **/
 class FPSCounter extends Sprite
 {
-	/**
-		The current frame rate, expressed using frames-per-second
-	**/
 	public var currentFPS(default, null):Int;
-
-	/**
-		The current memory usage (WARNING: this is NOT your total program memory usage, rather it shows the garbage collector memory)
-	**/
 	public var memoryMegas(get, never):Float;
 
-	// ===== 图表参数(与原版一致) =====
-	static inline var GRAPH_W:Int = 100;	// 曲线宽度(像素)
-	static inline var GRAPH_H:Int = 30;		// 曲线高度(像素)
-	static inline var GAP:Int = 3;			// 行间距
-	static inline var SAMPLE_MS:Float = 150;	// 采样间隔: 100列×150ms ≈ 15秒历史
+	// ===== 尺寸 =====
+	static inline var W:Int = 168;			// 卡片宽
+	static inline var H:Int = 184;			// 卡片高
+	static inline var PAD:Int = 10;			// 内边距
+	static inline var GRAPH_W:Int = W - PAD * 2;	// 曲线宽
 
-	// ===== 柱状图配色(RGB; 画的时候柱身叠半透明, 柱帽用全亮) =====
-	static inline var COL_FPS_OK:Int = 0x7CF0A3;	// 帧数正常: 绿
-	static inline var COL_FPS_BAD:Int = 0xFF6B6B;	// 帧数过低: 红
-	static inline var COL_MEM:Int = 0x6FC8F5;	// 内存: 蓝
-	static inline var COL_GC:Int = 0xFFC46B;	// GC: 橙
+	// ===== 配色(与 MD3 深色主题一致) =====
+	static inline var C_BG:Int = 0x0C0D12;
+	static inline var C_BG_A:Float = 0.76;
+	static inline var C_LINE:Int = 0xFFFFFF;
+	static inline var C_TEXT:Int = 0xE6E0E9;
+	static inline var C_DIM:Int = 0x9C99A6;
+	static inline var C_GOOD:Int = 0x8CF0A8;
+	static inline var C_BAD:Int = 0xFF7A7A;
+	static inline var C_MEM:Int = 0x74C7F7;
+	static inline var C_GC:Int = 0xFFBE6E;
 
-	// ===== 卡片美化参数 =====
-	static inline var CARD_PAD_L:Float = 9;
-	static inline var CARD_PAD_T:Float = 3;
-	static inline var CARD_PAD_R:Float = 9;
-	static inline var CARD_PAD_B:Float = 6;
-	static inline var CARD_BG:Int = 0x16171B;	// 深色底
-	static inline var CARD_BG_A:Float = 0.72;
-	static inline var CARD_LINE_A:Float = 0.07;	// 分隔线透明度
+	// ===== 采样 =====
+	static inline var SAMPLE_MS:Float = 150;
+	static inline var POINTS:Int = 96;		// 96 × 150ms ≈ 14 秒走势
 
-	// ===== 内部组件 =====
-	var card:Bitmap;		// 圆角卡片背板(含行分隔线)
-	var verText:TextField;	// 引擎名+版本
-	var fpsText:TextField;	// 帧数
-	var memText:TextField;	// 内存
-	var gcText:TextField;	// GC 堆占用
-	var fpsBD:BitmapData;	// 帧数曲线
-	var memBD:BitmapData;	// 内存曲线
-	var gcBD:BitmapData;	// GC 曲线(每次回收的回收量)
+	// ===== 组件 =====
+	var card:Shape;
+	var fpsSpark:Shape;
+	var memSpark:Shape;
+	var gcSpark:Shape;
+	var dot:Shape;
+	var title:TextField;
+	var fpsNum:TextField;
+	var fpsUnit:TextField;
+	var memLabel:TextField;
+	var memVal:TextField;
+	var gcLabel:TextField;
+	var gcVal:TextField;
+
+	// ===== 数据 =====
+	var fpsVals:Array<Float> = [];
+	var memVals:Array<Float> = [];
+	var gcVals:Array<Float> = [];
+	var memMax:Float = 1;
+	var gcMax:Float = 1;
+	var lastGcMem:Float = 0;
+	var sampleAcc:Float = 0;
+	var textCooldown:Float = 0;
+	var frameCount:Int = 0;		// 本秒已渲染帧数
+	var frameAcc:Float = 0;		// 本秒计时(ms)
 	var baseColor:Int;
 
-	var times:Array<Float>;
-	var memMax:Float = 1;	// 内存曲线的动态最大值
-	var gcMax:Float = 1;	// GC占用曲线的动态最大值
-	var lastGcMem:Float = 0;	// 上一帧的 GC 当前堆内存
-
-	var sampleAcc:Float = 0;	// 采样累积器(ms)
-
-	var _rect:Rectangle = new Rectangle();	// 复用的矩形, 避免每帧分配
-	var textCooldown:Float = 0;	// 文字降频刷新计时
-
-	public function new(x:Float = 10, y:Float = 10, color:Int = 0x000000)
+	public function new(x:Float = 10, y:Float = 10, color:Int = 0xFFFFFF)
 	{
 		super();
 
@@ -80,67 +78,72 @@ class FPSCounter extends Sprite
 		currentFPS = 0;
 		mouseEnabled = false;
 		mouseChildren = false;
-		times = [];
 
-		var fmt:TextFormat = new TextFormat("_sans", 12, color);
-
-		// ===== 固定布局(不依赖文本实时高度, 防止曲线盖住文字) =====
-		var lineH:Float = 18;
-		var yVer:Float = 0;
-		var yFps:Float = yVer + lineH + GAP;
-		var yFpsG:Float = yFps + lineH + GAP;
-		var yMem:Float = yFpsG + GRAPH_H + GAP;
-		var yMemG:Float = yMem + lineH + GAP;
-		var yGc:Float = yMemG + GRAPH_H + GAP;
-		var yGcG:Float = yGc + lineH + GAP;
-
-		// 背板: 先加, 垫在最底层
-		var cardW:Float = GRAPH_W + CARD_PAD_L + CARD_PAD_R;
-		var cardH:Float = yGcG + GRAPH_H + CARD_PAD_B;
-		card = new Bitmap(createCard(cardW, cardH, yFpsG, yMemG, yGcG));
-		card.x = -CARD_PAD_L;
-		card.y = -CARD_PAD_T;
+		// 背板
+		card = new Shape();
+		card.graphics.beginFill(C_BG, C_BG_A);
+		card.graphics.drawRoundRect(0, 0, W, H, 18, 18);
+		card.graphics.endFill();
+		// 极淡描边
+		card.graphics.lineStyle(1, C_LINE, 0.10);
+		card.graphics.drawRoundRect(0.5, 0.5, W - 1, H - 1, 18, 18);
+		// 顶部高光(磨砂玻璃上缘)
+		card.graphics.lineStyle(1, C_LINE, 0.06);
+		card.graphics.moveTo(14, 1.5);
+		card.graphics.lineTo(W - 14, 1.5);
 		addChild(card);
 
-		// 曲线先加(垫在文字下方)
-		fpsBD = new BitmapData(GRAPH_W, GRAPH_H, true, 0x00000000);
-		var fpsGraph:Bitmap = new Bitmap(fpsBD);
-		fpsGraph.x = 0;
-		fpsGraph.y = yFpsG;
-		addChild(fpsGraph);
+		// 曲线(先加, 垫在文字下面)
+		fpsSpark = newShape(PAD, 64);
+		memSpark = newShape(PAD, 116);
+		gcSpark = newShape(PAD, 160);
 
-		memBD = new BitmapData(GRAPH_W, GRAPH_H, true, 0x00000000);
-		var memGraph:Bitmap = new Bitmap(memBD);
-		memGraph.x = 0;
-		memGraph.y = yMemG;
-		addChild(memGraph);
+		// 状态点
+		dot = new Shape();
+		dot.x = W - PAD - 7;
+		dot.y = 34;
+		addChild(dot);
 
-		gcBD = new BitmapData(GRAPH_W, GRAPH_H, true, 0x00000000);
-		var gcGraph:Bitmap = new Bitmap(gcBD);
-		gcGraph.x = 0;
-		gcGraph.y = yGcG;
-		addChild(gcGraph);
+		// 文字
+		title = mkText(11, C_DIM);
+		title.text = 'NekoEngine v0.01';
+		title.x = PAD;
+		title.y = 8;
+		addChild(title);
 
-		// 文字后加(上层, 不会被曲线遮挡)
-		verText = mkText(fmt);
-		verText.text = 'NekoEngine v0.01';
-		verText.y = yVer;
-		addChild(verText);
+		fpsNum = mkText(30, C_TEXT);
+		fpsNum.text = '0';
+		fpsNum.x = PAD;
+		fpsNum.y = 22;
+		addChild(fpsNum);
 
-		fpsText = mkText(fmt);
-		fpsText.text = 'FPS: 0';
-		fpsText.y = yFps;
-		addChild(fpsText);
+		fpsUnit = mkText(12, C_DIM);
+		fpsUnit.text = 'FPS';
+		fpsUnit.x = PAD;
+		fpsUnit.y = 44;
+		addChild(fpsUnit);
 
-		memText = mkText(fmt);
-		memText.text = 'Memory: 0 MB';
-		memText.y = yMem;
-		addChild(memText);
+		memLabel = mkText(11, C_DIM);
+		memLabel.text = '内存';
+		memLabel.x = PAD;
+		memLabel.y = 98;
+		addChild(memLabel);
 
-		gcText = mkText(fmt);
-		gcText.text = 'GC: 0 MB';
-		gcText.y = yGc;
-		addChild(gcText);
+		memVal = mkText(12, C_TEXT);
+		memVal.text = '-';
+		memVal.y = 97;
+		addChild(memVal);
+
+		gcLabel = mkText(11, C_DIM);
+		gcLabel.text = 'GC 堆';
+		gcLabel.x = PAD;
+		gcLabel.y = 140;
+		addChild(gcLabel);
+
+		gcVal = mkText(12, C_TEXT);
+		gcVal.text = '-';
+		gcVal.y = 139;
+		addChild(gcVal);
 
 		lastGcMem = getGcCurrent();
 
@@ -149,8 +152,19 @@ class FPSCounter extends Sprite
 		#end
 	}
 
-	function mkText(fmt:TextFormat):TextField
+	inline function newShape(px:Float, py:Float):Shape
 	{
+		var s:Shape = new Shape();
+		s.x = px;
+		s.y = py;
+		addChild(s);
+		return s;
+	}
+
+	function mkText(size:Float, color:Int):TextField
+	{
+		var fmt:TextFormat = new TextFormat('_sans', size, color);
+		fmt.bold = false;
 		var t:TextField = new TextField();
 		t.selectable = false;
 		t.mouseEnabled = false;
@@ -161,155 +175,136 @@ class FPSCounter extends Sprite
 		return t;
 	}
 
-	// ===== 背板绘制: 圆角卡片 + 每段曲线底部的细分隔线 =====
-	function createCard(w:Float, h:Float, yFpsG:Float, yMemG:Float, yGcG:Float):BitmapData
-	{
-		var iw:Int = Math.round(w);
-		var ih:Int = Math.round(h);
-		var bd:BitmapData = new BitmapData(iw, ih, true, 0x00000000);
-		var s:Shape = new Shape();
-
-		// 卡片本体
-		s.graphics.beginFill(CARD_BG, CARD_BG_A);
-		s.graphics.drawRoundRect(0.5, 0.5, iw - 1, ih - 1, 20, 20);
-		s.graphics.endFill();
-
-		// 1px 描边(很淡, 只在深色背景下勾个边)
-		s.graphics.lineStyle(1, 0xFFFFFF, 0.08);
-		s.graphics.drawRoundRect(0.5, 0.5, iw - 1, ih - 1, 20, 20);
-
-		// 每段曲线底部的细分隔线(卡片相对内容偏移了 -PAD)
-		s.graphics.lineStyle(1, 0xFFFFFF, CARD_LINE_A);
-		var lx0:Float = CARD_PAD_L + 2;
-		var lx1:Float = CARD_PAD_L + GRAPH_W - 2;
-		for (gy in [yFpsG, yMemG, yGcG])
-		{
-			var ly:Float = gy + GRAPH_H + CARD_PAD_T + 1.5;
-			s.graphics.moveTo(lx0, ly);
-			s.graphics.lineTo(lx1, ly);
-		}
-
-		bd.draw(s);
-		return bd;
-	}
-
-	// FPS 环形时间窗(替代 push+shift 的 O(n) 搬移)
-	static inline var TIMES_CAP:Int = 128;
-	var timesHead:Int = 0;
-	var timesCount:Int = 0;
-
-	// Event Handlers
 	private override function __enterFrame(deltaTime:Float):Void
 	{
-		// 隐藏时彻底不干活(不采样/不画曲线/不做原生尺寸查询)
+		// 隐藏时彻底不干活
 		if (!visible) return;
 
-		final now:Float = haxe.Timer.stamp() * 1000;
-		if (timesCount < TIMES_CAP)
+		// 每秒统计一次真实帧数(与原实现同义: 最近一秒内渲染了多少帧)
+		frameCount++;
+		frameAcc += deltaTime;
+		if (frameAcc >= 1000)
 		{
-			times[(timesHead + timesCount) % TIMES_CAP] = now;
-			timesCount++;
-		}
-		else
-		{
-			times[timesHead] = now;
-			timesHead = (timesHead + 1) % TIMES_CAP;
-		}
-		while (timesCount > 0 && times[timesHead] < now - 1000)
-		{
-			timesHead = (timesHead + 1) % TIMES_CAP;
-			timesCount--;
+			currentFPS = frameCount;
+			frameCount = 0;
+			frameAcc -= 1000;
 		}
 
-		currentFPS = timesCount < FlxG.updateFramerate ? timesCount : FlxG.updateFramerate;
-		// 文字每 200ms 刷一次; 曲线内部按 150ms 采样, 每帧只累积计时
 		textCooldown += deltaTime;
 		if (textCooldown >= 200)
 		{
 			textCooldown = 0;
 			updateTexts();
 		}
-		updateGraphs(deltaTime);
-		#if mobile setScale(); #end
+
+		sampleAcc += deltaTime;
+		while (sampleAcc >= SAMPLE_MS)
+		{
+			sampleAcc -= SAMPLE_MS;
+			sample();
+		}
+
+		#if mobile
+		setScale();
+		#end
 	}
 
-	public dynamic function updateText():Void { // so people can override it in hscript
-		updateTexts();
-		updateGraphs(0);
-	}
+	// 采样一次: 帧数 / 内存 / GC 堆, 归一化后进环形数组
+	function sample():Void
+	{
+		var cap:Float = Math.max(FlxG.drawFramerate, 1);
+		push(fpsVals, Math.min(1, currentFPS / cap));
 
-	dynamic function updateTexts():Void {
-		fpsText.text = 'FPS: $currentFPS';
-		fpsText.textColor = (currentFPS < FlxG.drawFramerate * 0.5) ? 0xFFFF6B6B : baseColor;
-
-		memText.text = 'Memory: ${flixel.util.FlxStringUtil.formatBytes(memoryMegas)}';
-		memText.textColor = baseColor;
-
-		gcText.text = 'GC: ' + (Math.round(getGcCurrent() / 104857.6) / 10) + ' MB';	// GC堆当前占用
-		gcText.textColor = baseColor;
-	}
-
-	dynamic function updateGraphs(deltaMs:Float = 0):Void {
-		// 定间隔采样: 每列代表 150ms, 100列 ≈ 15秒趋势; 不足间隔只累积不画
-		sampleAcc += deltaMs;
-		if (sampleAcc < SAMPLE_MS) return;
-		sampleAcc -= SAMPLE_MS;
-
-		// ===== 帧数曲线(柱状) =====
-		_rect.x = GRAPH_W - 1; _rect.y = 0; _rect.width = 1; _rect.height = GRAPH_H;
-		fpsBD.scroll(-1, 0);	// 左移一格
-		fpsBD.fillRect(_rect, 0x00000000);	// 清空最右列
-		var fpsH:Int = Std.int(Math.max(1, Math.min(1.0, currentFPS / Math.max(FlxG.drawFramerate, 1)) * GRAPH_H));
-		var fpsRGB:Int = (currentFPS < FlxG.drawFramerate * 0.5) ? COL_FPS_BAD : COL_FPS_OK;
-		plotBar(fpsBD, GRAPH_H - fpsH, fpsRGB);
-
-		// ===== 内存曲线(柱状) =====
 		var mem:Float = memoryMegas;
-		// 动态量程: 峰值缓慢衰减, 曲线不会长期贴顶
 		memMax = Math.max(mem, memMax * 0.9985);
 		if (memMax < 1) memMax = 1;
-		_rect.x = GRAPH_W - 1; _rect.y = 0; _rect.height = GRAPH_H;
-		memBD.scroll(-1, 0);
-		memBD.fillRect(_rect, 0x00000000);
-		var memH:Int = Std.int(Math.max(1, Math.min(1.0, mem / memMax) * GRAPH_H));
-		plotBar(memBD, GRAPH_H - memH, COL_MEM);
+		push(memVals, Math.min(1, mem / memMax));
 
-		// ===== GC 堆占用曲线(柱状, 锯齿: 上升=垃圾积累, 陡降=发生回收) =====
-		// hxcpp 没有暂停耗时接口, 回收判定用"堆内存显著下降"(阈值2MB), 事件走日志
 		var curMem:Float = getGcCurrent();
 		var drop:Float = lastGcMem - curMem;
 		lastGcMem = curMem;
-		if (drop >= 2 * 1024 * 1024)
-		{
-			PerfProbe.onGc(drop);	// 探测点: 记录GC事件+当帧耗时
-		}
+		if (drop >= 2 * 1024 * 1024) PerfProbe.onGc(drop);	// 堆显著下降 = 发生了一次回收
 		gcMax = Math.max(curMem, gcMax * 0.9985);
 		if (gcMax < 1) gcMax = 1;
-		_rect.x = GRAPH_W - 1; _rect.y = 0; _rect.height = GRAPH_H;
-		gcBD.scroll(-1, 0);
-		gcBD.fillRect(_rect, 0x00000000);
-		var gcH:Int = Std.int(Math.max(1, Math.min(1.0, curMem / gcMax) * GRAPH_H));
-		plotBar(gcBD, GRAPH_H - gcH, COL_GC);
+		push(gcVals, Math.min(1, curMem / gcMax));
+
+		var fpsCol:Int = (currentFPS < FlxG.drawFramerate * 0.5) ? C_BAD : C_GOOD;
+		drawSpark(fpsSpark, fpsVals, 30, fpsCol);
+		drawSpark(memSpark, memVals, 22, C_MEM);
+		drawSpark(gcSpark, gcVals, 22, C_GC);
+		drawDot(fpsCol);
 	}
 
-	// 柱状图绘制: 半透明柱身 + 顶部2px全亮横线(柱帽) + 帽上1px微光, 每次只画最右一列
-	inline function plotBar(bd:BitmapData, y:Int, rgb:Int):Void
+	inline function push(arr:Array<Float>, v:Float):Void
 	{
-		// 柱帽: 顶部亮横线(2px, 全亮度)
-		_rect.x = GRAPH_W - 1; _rect.y = y; _rect.width = 1; _rect.height = 2;
-		bd.fillRect(_rect, 0xFF000000 | rgb);
-		// 柱帽上沿的辉光(1px, 低透明度)
-		if (y > 0)
-		{
-			_rect.y = y - 1; _rect.height = 1;
-			bd.fillRect(_rect, 0x66000000 | rgb);
-		}
-		// 柱身: 从柱帽往下到底, 半透明
-		_rect.y = y + 2; _rect.height = GRAPH_H - y - 2;
-		if (_rect.height > 0) bd.fillRect(_rect, 0x55000000 | rgb);
+		arr.push(v);
+		if (arr.length > POINTS) arr.shift();
 	}
 
-	// GC 当前堆内存(含未回收垃圾, 锯齿波动); 非cpp目标退化为总内存
+	// 曲线: 面积填充 + 折线, 右侧为最新值
+	function drawSpark(s:Shape, vals:Array<Float>, h:Float, col:Int):Void
+	{
+		s.graphics.clear();
+		var n:Int = vals.length;
+		if (n < 2) return;
+
+		var step:Float = GRAPH_W / (POINTS - 1);
+		var x0:Float = GRAPH_W - (n - 1) * step;
+
+		// 面积
+		s.graphics.beginFill(col, 0.18);
+		s.graphics.moveTo(x0, h);
+		for (i in 0...n)
+			s.graphics.lineTo(x0 + i * step, h - vals[i] * (h - 2));
+		s.graphics.lineTo(x0 + (n - 1) * step, h);
+		s.graphics.lineTo(x0, h);
+		s.graphics.endFill();
+
+		// 折线
+		s.graphics.lineStyle(1.4, col, 0.95);
+		for (i in 0...n)
+		{
+			var px:Float = x0 + i * step;
+			var py:Float = h - vals[i] * (h - 2);
+			if (i == 0) s.graphics.moveTo(px, py);
+			else s.graphics.lineTo(px, py);
+		}
+	}
+
+	function drawDot(col:Int):Void
+	{
+		dot.graphics.clear();
+		dot.graphics.beginFill(col, 0.22);
+		dot.graphics.drawCircle(3.5, 3.5, 7);	// 外圈微光
+		dot.graphics.endFill();
+		dot.graphics.beginFill(col, 1);
+		dot.graphics.drawCircle(3.5, 3.5, 3.5);
+		dot.graphics.endFill();
+	}
+
+	public dynamic function updateText():Void
+	{
+		updateTexts();
+	}
+
+	dynamic function updateTexts():Void
+	{
+		var fpsBad:Bool = currentFPS < FlxG.drawFramerate * 0.5;
+		fpsNum.text = '' + currentFPS;
+		fpsNum.textColor = fpsBad ? C_BAD : baseColor;
+		fpsUnit.textColor = fpsBad ? C_BAD : C_DIM;
+		fpsUnit.x = PAD + fpsNum.width + 4;
+
+		memLabel.text = '内存';
+		memVal.text = flixel.util.FlxStringUtil.formatBytes(memoryMegas);
+		memVal.x = W - PAD - memVal.width;
+
+		gcLabel.text = 'GC 堆';
+		gcVal.text = (Math.round(getGcCurrent() / 104857.6) / 10) + ' MB';
+		gcVal.x = W - PAD - gcVal.width;
+	}
+
+	// GC 当前堆内存(含未回收垃圾); 非 cpp 目标退化为总内存
 	inline function getGcCurrent():Float
 	{
 		#if cpp
