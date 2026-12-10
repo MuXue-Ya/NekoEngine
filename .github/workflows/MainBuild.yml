@@ -71,29 +71,47 @@ jobs:
         run: |
           find export/release/android/obj -print0 2>/dev/null | xargs -0 touch -d "@$(( $(date +%s) + 21600 ))" || true
 
+      - name: Cache Gradle caches
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('Project.xml', 'hmm.json') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
       - name: Gradle mirror (Maven Central rate-limit workaround)
         run: |
-          # Maven Central 对 runner 共享 IP 429 限流, 用 init script 走阿里云镜像(再兜底官方仓库)
+          # Maven Central 对 runner 共享 IP 会 429 限流。
+          # 关键点: 依赖既有 project.repositories 也有 buildscript.repositories(lime 生成的 build.gradle 里),
+          # 只改 allprojects.repositories 的话, AGP 那些插件依赖仍然先打 Maven Central 就 429 了。
+          # 所以在 projectsLoaded 阶段给每个项目(含 buildscript)先塞阿里云镜像, 项目自带的仓库排在后面兜底。
           mkdir -p "$HOME/.gradle"
           cat > "$HOME/.gradle/init.gradle" <<'EOF'
-          allprojects {
-              repositories {
-                  maven { url 'https://maven.aliyun.com/repository/central' }
-                  maven { url 'https://maven.aliyun.com/repository/google' }
-                  maven { url 'https://maven.aliyun.com/repository/gradle-plugin' }
-                  maven { url 'https://repo.maven.apache.org/maven2' }
-                  maven { url 'https://dl.google.com/dl/android/maven2/' }
+          def mirrors = [
+              'https://maven.aliyun.com/repository/central',
+              'https://maven.aliyun.com/repository/public',
+              'https://maven.aliyun.com/repository/google',
+              'https://maven.aliyun.com/repository/gradle-plugin'
+          ]
+
+          gradle.projectsLoaded { g ->
+              g.rootProject.allprojects { p ->
+                  p.buildscript.repositories {
+                      mirrors.each { u -> maven { url u } }
+                  }
+                  p.repositories {
+                      mirrors.each { u -> maven { url u } }
+                  }
               }
           }
-          settingsEvaluated { settings ->
-              settings.pluginManagement {
-                  repositories {
-                      maven { url 'https://maven.aliyun.com/repository/gradle-plugin' }
-                      maven { url 'https://maven.aliyun.com/repository/central' }
-                      maven { url 'https://repo.maven.apache.org/maven2' }
-                      gradlePluginPortal()
-                      maven { url 'https://dl.google.com/dl/android/maven2/' }
-                  }
+
+          // settingsEvaluated 太晚(plugins 块在 settings 求值时就解析了), 用 beforeSettings 先塞镜像
+          beforeSettings { settings ->
+              settings.pluginManagement.repositories {
+                  mirrors.each { u -> maven { url u } }
+                  gradlePluginPortal()
               }
           }
           EOF
