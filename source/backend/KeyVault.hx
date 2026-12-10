@@ -30,8 +30,14 @@ class KeyVault
 	{
 		#if android
 		var seed:String = '';
-		try seed += mobile.backend.StorageSystem.getDirectory();	// 私有目录路径(含包名)
-		catch (e:Dynamic) {}
+		try
+		{
+			seed += mobile.backend.StorageSystem.getDirectory();	// 私有目录路径(含包名)
+		}
+		catch (e:Dynamic)
+		{
+			seed += 'unknown-dir';
+		}
 		seed += Sys.getCwd();			// 进程工作目录
 		seed += 'NekoEngine-felidae-v1';
 		return seed;
