@@ -138,8 +138,8 @@ class FreeplayState extends MusicBeatState
 		var __bgG = Paths.menuBackground();
 		bg = new FlxSprite().loadGraphic(__bgG != null ? __bgG : Paths.image('menuDesat'));	// 自定义背景(backgrounds/menu.png)优先	// 自定义背景(backgrounds/menu.png)优先
 		bg.antialiasing = ClientPrefs.data.antialiasing;
+		Paths.fitBackground(bg);	// 按屏幕铺满, 自定义背景尺寸不同也不会留黑边
 		add(bg);
-		bg.screenCenter();
 
 		var shade:FlxSprite = new FlxSprite().makeGraphic(1, 1, MD3Theme.surface);
 		shade.scale.set(FlxG.width + 10, FlxG.height + 10);

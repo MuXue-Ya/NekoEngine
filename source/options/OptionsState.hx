@@ -147,9 +147,7 @@ class OptionsState extends MusicBeatState
 		var __bgG = Paths.menuBackground();
 		bg = new FlxSprite(-80).loadGraphic(__bgG != null ? __bgG : Paths.image('menuBG'));	// 自定义背景(backgrounds/menu.png)优先	// 自定义背景(backgrounds/menu.png)优先
 		bg.antialiasing = ClientPrefs.data.antialiasing;
-		bg.setGraphicSize(Std.int(bg.width * 1.175));
-		bg.updateHitbox();
-		bg.screenCenter();
+		Paths.fitBackground(bg);	// 按屏幕铺满, 自定义背景尺寸不同也不会留黑边
 		bg.scrollFactor.set();
 		add(bg);
 		var bgShade:FlxSprite = new FlxSprite().makeGraphic(1, 1, MD3Theme.surface);
@@ -256,10 +254,10 @@ class OptionsState extends MusicBeatState
 		add(grpWidgets);
 
 		// 说明区: 左侧引号条 + 文字(替代原来的实色方框)
-		descText = new FlxText(rightX + 52, panelY + panelH - 112, FlxG.width - rightX - 36 - 92, "", 18);
+		descText = new FlxText(rightX + 52, panelY + panelH - 124, FlxG.width - rightX - 36 - 92, "", 18);
 		descText.setFormat(Paths.font("vcr.ttf"), 18, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.LEFT);
 		add(descText);
-		descBar = new FlxSprite(rightX + 34, panelY + panelH - 108);
+		descBar = new FlxSprite(rightX + 34, panelY + panelH - 120);
 		descBar.pixels = MD3Rounded.createBitmap(3, 140, 1);
 		descBar.color = MD3Theme.primary;
 		descBar.alpha = 0.8;
@@ -613,6 +611,10 @@ class OptionsState extends MusicBeatState
 			optionText.isMenuItem = true;
 			optionText.targetY = i;
 			optionText.distancePerItem.y = rowSpacing;
+			// 关掉它自带的 targetY 缓动: 否则它每帧先改 y, 这里再拉回, 两者打架会把行距撑大
+			// (实测 56 → 83), 行就会压到说明区并溢出面板底部
+			optionText.changeX = false;
+			optionText.changeY = false;
 			optionText.alpha = 0;
 			grpOptions.add(optionText);
 
@@ -703,7 +705,7 @@ class OptionsState extends MusicBeatState
 
 		var curOpt = curOption;
 		descText.text = (curOpt != null && curOpt.description != null) ? curOpt.description : '';
-		descText.y = panelY + panelH - 112;
+		descText.y = panelY + panelH - 124;
 		// 说明区引号条: 高度跟随文字行数(用裁剪而不是重新生成贴图, 零 GC), 换说明时轻微淡入
 		var dh:Float = descText.height;
 		if (dh > 140) dh = 140;
@@ -902,7 +904,9 @@ class OptionsState extends MusicBeatState
 			}
 			if (valueTexts[i] != null)
 			{
-				valueTexts[i].x = widgetRight - 200 + (1 - k) * 34;
+				// 滑条轨道到 widgetRight-150 结束, 数值文字再往右会让 "100%" 压在轨道末端上
+				var vtX:Float = (sliders[i] != null) ? widgetRight - 136 : widgetRight - 200;
+				valueTexts[i].x = vtX + (1 - k) * 34;
 				valueTexts[i].y = row.y + 14;
 				valueTexts[i].visible = row.visible;
 				// Option.text 是转发给 child(原版AttachedText)的代理, 本界面没有 child 会返回 null

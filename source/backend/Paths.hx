@@ -432,6 +432,22 @@ class Paths
 	// 命中后与 Paths.image 一样进缓存/纹理管家, 生命周期与内置背景完全一致; 未命中返回 null 由调用方回退。
 	static var customBgPath:String = null;
 
+	/**
+	 * 背景贴图按"铺满整屏"缩放并居中。
+	 * 内置 menuBG 是 1280x720, 但导入的自定义背景尺寸千奇百怪, 以前固定乘 1.175 会留黑边;
+	 * 这里取宽/高缩放比的较大者保证完全覆盖, 再留 2% 余量避免边缘露底。
+	 */
+	public static function fitBackground(spr:flixel.FlxSprite, pad:Float = 1.02):Void
+	{
+		if (spr == null || spr.frameWidth <= 0 || spr.frameHeight <= 0) return;
+		var sx:Float = flixel.FlxG.width / spr.frameWidth;
+		var sy:Float = flixel.FlxG.height / spr.frameHeight;
+		var s:Float = (sx > sy ? sx : sy) * pad;
+		spr.setGraphicSize(Std.int(spr.frameWidth * s), Std.int(spr.frameHeight * s));
+		spr.updateHitbox();
+		spr.screenCenter();
+	}
+
 	/** 导入新背景后调用: 清掉旧贴图缓存与路径缓存, 下次 menuBackground() 重新加载 */
 	public static function resetCustomBackground():Void
 	{
