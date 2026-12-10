@@ -257,8 +257,6 @@ class MainMenuState extends MusicBeatState
 					MusicBeatState.switchState(new StoryMenuState());
 				case 'freeplay':
 					MusicBeatState.switchState(new FreeplayState());
-				case 'ai_chat':
-					MusicBeatState.switchState(new ChatState());
 
 				#if MODS_ALLOWED
 				case 'mods':
