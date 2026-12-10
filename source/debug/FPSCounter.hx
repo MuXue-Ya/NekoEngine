@@ -161,7 +161,7 @@ class FPSCounter extends Sprite
 		return s;
 	}
 
-	function mkText(size:Float, color:Int):TextField
+	function mkText(size:Int, color:Int):TextField
 	{
 		var fmt:TextFormat = new TextFormat('_sans', size, color);
 		fmt.bold = false;
