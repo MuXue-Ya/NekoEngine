@@ -4,7 +4,6 @@ import backend.WeekData;
 import backend.Highscore;
 import backend.Song;
 
-import objects.HealthIcon;
 import objects.MusicPlayer;
 
 import substates.GameplayChangersSubstate;
@@ -45,7 +44,6 @@ class FreeplayState extends MusicBeatState
 
 	// 歌曲行平行数组
 	var cards:Array<FlxSprite> = [];
-	var icons:Array<HealthIcon> = [];
 	var nameTexts:Array<FlxText> = [];
 	var bestTexts:Array<FlxText> = [];
 	var _lastVisibles:Array<Int> = [];
@@ -54,7 +52,6 @@ class FreeplayState extends MusicBeatState
 	var panelX:Float = 830;
 	var panelW:Float = 414;
 	var panelY:Float = 100;
-	var iconBig:HealthIcon;
 	var songNameText:FlxText;
 	var charNameText:FlxText;
 	var diffNameText:FlxText;
@@ -174,15 +171,9 @@ class FreeplayState extends MusicBeatState
 			add(card);
 			cards.push(card);
 
-			var icon:HealthIcon = new HealthIcon(songs[i].songCharacter);
-			icon.setGraphicSize(40, 40);
-			icon.updateHitbox();
-			icon.setPosition(listX + 8, cy + 8);
-			icon.visible = icon.active = false;
-			add(icon);
-			icons.push(icon);
+			// 用户要求: 列表行不再显示曲目icon, 不再创建 HealthIcon
 
-			var nameT:FlxText = new FlxText(listX + 56, cy + 15, 0, songs[i].songName, 20);
+			var nameT:FlxText = new FlxText(listX + 16, cy + 15, 0, songs[i].songName, 20);
 			nameT.setFormat(Paths.font('vcr.ttf'), 20, MD3Theme.onSurface);
 			nameT.scale.set(Math.min(1, 558 / Math.max(1, nameT.width)), 1);	// 超宽歌名压缩(原版行为)
 			nameT.visible = nameT.active = false;
@@ -204,13 +195,7 @@ class FreeplayState extends MusicBeatState
 		panelCard.alpha = FrostPanel.cardAlpha(0.9);
 		add(panelCard);
 
-		iconBig = new HealthIcon(songs[curSelected].songCharacter);
-		iconBig.setGraphicSize(72, 72);
-		iconBig.updateHitbox();
-		iconBig.setPosition(panelX + (panelW - 72) / 2, panelY + 22);
-		add(iconBig);
-
-		songNameText = new FlxText(panelX + 16, panelY + 104, panelW - 32, songs[curSelected].songName, 26);
+		songNameText = new FlxText(panelX + 16, panelY + 22, panelW - 32, songs[curSelected].songName, 26);
 		songNameText.setFormat(Paths.font('vcr.ttf'), 26, MD3Theme.onSurface, CENTER);
 		add(songNameText);
 
@@ -595,7 +580,6 @@ class FreeplayState extends MusicBeatState
 			cards[i].color = sel ? MD3Theme.primaryContainer : MD3Theme.surfaceContainer;
 			cards[i].alpha = sel ? 1.0 : FrostPanel.cardAlpha(0.85);
 			nameTexts[i].color = sel ? MD3Theme.onSurface : MD3Theme.onSurfaceVariant;
-			icons[i].alpha = sel ? 1 : 0.6;
 		}
 	}
 
@@ -607,7 +591,6 @@ class FreeplayState extends MusicBeatState
 	public function setDetailPanelVisible(v:Bool):Void
 	{
 		panelCard.visible = v;
-		iconBig.visible = v;
 		songNameText.visible = v;
 		charNameText.visible = v;
 		diffLBtn.visible = v;
@@ -624,9 +607,6 @@ class FreeplayState extends MusicBeatState
 
 	function refreshDetail():Void
 	{
-		iconBig.changeIcon(songs[curSelected].songCharacter);
-		iconBig.setGraphicSize(72, 72);
-		iconBig.updateHitbox();
 		songNameText.text = songs[curSelected].songName;
 		charNameText.text = songs[curSelected].songCharacter;
 	}
@@ -653,7 +633,6 @@ class FreeplayState extends MusicBeatState
 			setRowVisible(i, true);
 			var cy:Float = listY + (i - lerpSelected) * (rowH + rowGap);
 			cards[i].y = cy;
-			icons[i].y = cy + 8;
 			nameTexts[i].y = cy + 15;
 			bestTexts[i].y = cy + 19;
 			_lastVisibles.push(i);
@@ -663,7 +642,6 @@ class FreeplayState extends MusicBeatState
 	function setRowVisible(i:Int, v:Bool):Void
 	{
 		cards[i].visible = cards[i].active = v;
-		icons[i].visible = icons[i].active = v;
 		nameTexts[i].visible = nameTexts[i].active = v;
 		bestTexts[i].visible = bestTexts[i].active = v;
 	}

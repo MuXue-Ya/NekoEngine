@@ -94,6 +94,7 @@ class PauseSubState extends MusicBeatSubstate
 
 		FlxG.sound.list.add(pauseMusic);
 
+		// 暂停底罩: 打歌画面本身就是"背景"(毛玻璃时压轻让游戏画面透出来)
 		bg = new FlxSprite().makeGraphic(FlxG.width, FlxG.height, MD3Theme.surface);
 		bg.alpha = 0;
 		add(bg);

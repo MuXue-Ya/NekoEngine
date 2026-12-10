@@ -7,6 +7,7 @@ import flixel.math.FlxMath;
 import flixel.text.FlxText;
 import flixel.util.FlxColor;
 import backend.StageData;
+import backend.ClientPrefs;
 import states.LoadingState;
 import states.PlayState;
 import states.MainMenuState;
@@ -105,12 +106,21 @@ class OptionsState extends MusicBeatState
 		optionsByCat.set('游戏玩法', buildGameplay());
 		optionsByCat.set('图像设置', buildGraphics());
 
-		// 背景
-		bg = new FlxSprite().makeGraphic(1, 1, MD3Theme.surface);
-		bg.scale.set(FlxG.width + 10, FlxG.height + 10);
+		// 背景: 菜单图 + 暗色罩(毛玻璃卡片需要透出背景才有"磨砂"感)
+		bg = new FlxSprite(-80).loadGraphic(Paths.image('menuBG'));
+		bg.antialiasing = ClientPrefs.data.antialiasing;
+		bg.setGraphicSize(Std.int(bg.width * 1.175));
 		bg.updateHitbox();
 		bg.screenCenter();
+		bg.scrollFactor.set();
 		add(bg);
+		var bgShade:FlxSprite = new FlxSprite().makeGraphic(1, 1, MD3Theme.surface);
+		bgShade.scale.set(FlxG.width + 10, FlxG.height + 10);
+		bgShade.updateHitbox();
+		bgShade.screenCenter();
+		bgShade.scrollFactor.set();
+		bgShade.alpha = FrostPanel.shadeAlpha(0.78);
+		add(bgShade);
 
 		// 左面板(分区)
 		leftCard = new FlxSprite(leftX, panelY);
