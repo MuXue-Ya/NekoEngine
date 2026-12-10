@@ -631,17 +631,16 @@ class PerfProbe
 				var head:String = mdHeaderOf(table);
 				if (head == null) continue;
 				sb.add(head);
-				sb.add('\n\n');
-				var trimmed:Int = (mdTrimmed.exists(table) ? mdTrimmed.get(table) : 0);
-				if (trimmed > 0)
-				{
-					sb.add('（更早的 ' + trimmed + ' 行已省略，只保留最近 ' + rows.length + ' 行）');
-					sb.add('\n\n');
-				}
+				sb.add('\n');	// 表头行和第一行数据之间不能有空行, 否则 Markdown 表格会被截断
 				for (row in rows)
 				{
 					sb.add(row);
 					sb.add('\n');
+				}
+				var trimmed:Int = (mdTrimmed.exists(table) ? mdTrimmed.get(table) : 0);
+				if (trimmed > 0)
+				{
+					sb.add('\n（本表只保留最近 ' + rows.length + ' 行，更早的 ' + trimmed + ' 行已省略）\n');
 				}
 				sb.add('\n');
 			}
