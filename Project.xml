@@ -188,11 +188,10 @@
 	<haxedef name="HXCPP_CHECK_POINTER" if="CRASH_HANDLER" />
 	<haxedef name="HXCPP_STACK_TRACE" if="CRASH_HANDLER" />
 
-	<!--L2 底层优化: 链接时优化(LTO) —— hxcpp 内置开关(-flto), 跨编译单元内联/死代码消除,
-	    运行时收益 5~15%。只在移动端 release 开: LTO 会显著拉长链接时间(CI 首次全量重编)。
-	    注意: 开启后 hxcpp obj 缓存整体失效一次属正常现象。-->
-	<haxedef name="HXCPP_OPTIMIZE_LINK" if="mobile" unless="debug" />
-	
+	<!--L2 底层优化: LTO 链接时优化已撤回 —— armv7 + lld 下 -flto 会让 hxcpp 的
+	    TLS(线程本地存储)符号 __tls_get_addr 无法解析, 链接报 undefined symbol,
+	    属工具链不兼容, 等上游 hxcpp/lime 修复后再试。-->
+
 	<!--Disable deprecated warnings-->
 	<haxedef name='no-deprecation-warnings' />
 
