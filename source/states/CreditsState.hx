@@ -327,7 +327,9 @@ class CreditsState extends MusicBeatState
 	{
 		if (i == curSelected) return;
 		curSelected = i;
-		selOrder = Math.max(0, order.indexOf(i));
+		// Math.max 返回 Float, 直接赋给 Int 会报 Float should be Int
+		selOrder = order.indexOf(i);
+		if (selOrder < 0) selOrder = 0;
 		FlxG.sound.play(Paths.sound('scrollMenu'), 0.4);
 		refreshDetail();
 		accentPulse = 1;
