@@ -4,6 +4,7 @@ import flixel.FlxG;
 import flixel.FlxSprite;
 import flixel.group.FlxGroup.FlxTypedGroup;
 import flixel.math.FlxMath;
+import flixel.math.FlxRect;
 import flixel.text.FlxText;
 import flixel.util.FlxColor;
 import backend.StageData;
@@ -24,9 +25,13 @@ import openfl.events.IOErrorEvent;
 import flash.net.FileFilter;
 
 /**
- * 双面板设置屏:
- *   左面板 = 分区列表(视觉效果/游戏玩法/图像设置 + 三个独立工具页)
- *   右面板 = 当前分区的选项卡片列表 + 底部说明
+ * 双面板设置屏(MD3 + 毛玻璃):
+ *   左面板 = 分区列表(带图标 + 滑动选中胶囊; 三个工具页是独立界面)
+ *   右面板 = 当前分区的选项卡片列表 + 底部说明(引号条样式)
+ *   氛围   = 背景暗罩 + 顶部主色辉光 + 底部压暗
+ * 动画:
+ *   - 切分区: 标题滑入、强调线展开、选项逐行右滑淡入(stagger)、说明淡入
+ *   - 换选项: 卡片高亮 + 左侧指示条平滑滑动, 列表上下滚动缓动
  * 触控: 点分类切换 / 点选项选中 / 点已选中确认 / 上下滑动逐项移动
  */
 class OptionsState extends MusicBeatState
@@ -50,7 +55,7 @@ class OptionsState extends MusicBeatState
 	var leftX:Float = 36;
 	var leftW:Float = 270;
 	var rightX:Float = 330;
-	var rowsStartY:Float = 150;
+	var rowsStartY:Float = 132;
 	var rowSpacing:Float = 56;
 	var visibleRows:Int = 7;
 
@@ -74,7 +79,27 @@ class OptionsState extends MusicBeatState
 	var sliderSaveTimer:Float = 0;
 	var rightTitle:FlxText;
 	var descText:FlxText;
-	var descBox:FlxSprite;
+	// 说明区: 引号条(3px 竖线按行数裁剪) + 文字, 比原来的实色方框更干净
+	var descBar:FlxSprite;
+	var descBarRect:FlxRect;
+
+	// ===== 风格化: 分类胶囊 + 图标 + 选中指示条 + 错峰入场 =====
+	var catPill:FlxSprite;		// 左侧分类选中胶囊(平滑滑动)
+	var catIcons:FlxTypedGroup<FlxSprite>;
+	var rowAccent:FlxSprite;	// 右侧选中行左侧指示条(平滑滑动)
+	var headLine:FlxSprite;		// 右标题下的强调线(切换时展开)
+	var leftLine:FlxSprite;		// 左标题"设 置"下的强调线
+	var catCount:FlxText;		// 右侧标题行末的"共 N 项"
+	var pillY:Float = 0;
+	var pillReady:Bool = false;
+	var accentY:Float = 0;
+	var accentA:Float = 0;
+	var titleK:Float = 0;		// 标题入场进度 0→1
+	var headK:Float = 0;		// 强调线展开进度 0→1
+	var descK:Float = 1;		// 说明区淡入进度
+	var enterK:Array<Float> = [];		// 每行入场进度 0→1
+	var enterDelay:Array<Float> = [];	// 每行入场延迟(秒)
+	var lineRect:FlxRect;		// 强调线裁剪矩形(复用, 避免每帧分配)
 
 	// 右上角自绘返回按钮
 	var backBtn:FlxSprite;
@@ -135,21 +160,59 @@ class OptionsState extends MusicBeatState
 		bgShade.alpha = FrostPanel.shadeAlpha(0.78);
 		add(bgShade);
 
+		// ===== 氛围层: 顶部主色辉光 + 底部压暗(静态贴图, 只绘制一次) =====
+		// 竖渐变只需要 8px 宽再横向拉伸, 省掉两张全屏尺寸的贴图内存
+		var topGlow:FlxSprite = new FlxSprite(0, 0);
+		topGlow.pixels = MD3Rounded.createVerticalGradient(8, Std.int(FlxG.height * 0.55), MD3Theme.primary, 0.12, 0.0);
+		topGlow.origin.set(0, 0);
+		topGlow.scale.x = FlxG.width / 8.0;
+		topGlow.scrollFactor.set();
+		add(topGlow);
+		var botShade:FlxSprite = new FlxSprite(0, FlxG.height * 0.6);
+		botShade.pixels = MD3Rounded.createVerticalGradient(8, Std.int(FlxG.height * 0.4) + 1, 0x000000, 0.0, 0.22);
+		botShade.origin.set(0, 0);
+		botShade.scale.x = FlxG.width / 8.0;
+		botShade.scrollFactor.set();
+		add(botShade);
+
 		// 左面板(分区)
 		leftCard = new FlxSprite(leftX, panelY);
 		leftCard.pixels = FrostPanel.skin(leftW, panelH, 22);
 		leftCard.color = MD3Theme.surfaceContainer;
 		leftCard.alpha = FrostPanel.cardAlpha(1.0);
 		add(leftCard);
-		var leftTitle = new FlxText(leftX + 24, panelY + 16, 0, "设 置", 24);
+
+		var leftTitle:FlxText = new FlxText(leftX + 24, panelY + 14, 0, "设 置", 24);
 		leftTitle.setFormat(Paths.font("vcr.ttf"), 24, MD3Theme.onSurface, flixel.text.FlxTextAlign.LEFT);
 		add(leftTitle);
+		leftLine = new FlxSprite(leftX + 26, panelY + 52);
+		leftLine.pixels = MD3Rounded.createBitmap(30, 3, 1);
+		leftLine.color = MD3Theme.primary;
+		leftLine.alpha = 0.75;
+		add(leftLine);
+
+		// 分类选中胶囊: 在文字下层, 切换分类时平滑滑到新位置
+		catPill = new FlxSprite(leftX + 20, panelY + 66);
+		catPill.pixels = FrostPanel.skin(leftW - 34, 42, 14);
+		catPill.color = MD3Theme.primaryContainer;
+		catPill.alpha = 0.9;
+		add(catPill);
+
+		catIcons = new FlxTypedGroup<FlxSprite>();
+		add(catIcons);
+		for (i in 0...allCats.length)
+		{
+			var ic:FlxSprite = new FlxSprite(leftX + 30, 0);
+			ic.pixels = catIconOf(allCats[i]);
+			ic.color = MD3Theme.onSurfaceVariant;
+			catIcons.add(ic);
+		}
 
 		catTexts = new FlxTypedGroup<FlxText>();
 		add(catTexts);
 		for (i in 0...allCats.length)
 		{
-			var label:FlxText = new FlxText(leftX + 28, 0, leftW - 56, (isSpecial(allCats[i]) ? allCats[i] + "  ›" : allCats[i]), 21);
+			var label:FlxText = new FlxText(leftX + 58, 0, leftW - 78, (isSpecial(allCats[i]) ? allCats[i] + "  ›" : allCats[i]), 21);
 			label.setFormat(Paths.font("vcr.ttf"), 21, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.LEFT);
 			label.ID = i;
 			catTexts.add(label);
@@ -162,24 +225,47 @@ class OptionsState extends MusicBeatState
 		rightCard.alpha = FrostPanel.cardAlpha(1.0);
 		add(rightCard);
 
-		rightTitle = new FlxText(rightX + 28, panelY + 16, 0, inlineCats[0], 24);
+		rightTitle = new FlxText(rightX + 28, panelY + 14, 0, inlineCats[0], 24);
 		rightTitle.setFormat(Paths.font("vcr.ttf"), 24, MD3Theme.primary, flixel.text.FlxTextAlign.LEFT);
 		add(rightTitle);
 
+		// 标题下的强调线(切换时从 0 展开) + 行末计数
+		headLine = new FlxSprite(rightX + 28, panelY + 50);
+		headLine.pixels = MD3Rounded.createBitmap(46, 3, 1);
+		headLine.color = MD3Theme.primary;
+		lineRect = FlxRect.get(0, 0, 46, 3);
+		headLine.clipRect = lineRect;
+		add(headLine);
+
+		catCount = new FlxText(rightX + 28, panelY + 40, FlxG.width - rightX - 36 - 56, "", 15);
+		catCount.setFormat(Paths.font("vcr.ttf"), 15, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.RIGHT);
+		catCount.alpha = 0.8;
+		add(catCount);
+
 		grpCards = new FlxTypedGroup<FlxSprite>();
 		add(grpCards);
+		// 选中行左侧指示条: 跟着选中行平滑滑动
+		rowAccent = new FlxSprite(rightX + 12, 0);
+		rowAccent.pixels = MD3Rounded.createBitmap(4, 30, 2);
+		rowAccent.color = MD3Theme.primary;
+		rowAccent.alpha = 0;
+		add(rowAccent);
 		grpOptions = new FlxTypedGroup<OptionNameText>();
 		add(grpOptions);
 		grpWidgets = new FlxTypedGroup<FlxSprite>();
 		add(grpWidgets);
 
-		// 说明框(右面板底部)
-		descBox = new FlxSprite().makeGraphic(1, 1, MD3Theme.surfaceContainerHigh);
-		descBox.alpha = 0.95;
-		add(descBox);
-		descText = new FlxText(rightX + 40, 0, FlxG.width - rightX - 80, "", 20);
-		descText.setFormat(Paths.font("vcr.ttf"), 20, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.LEFT);
+		// 说明区: 左侧引号条 + 文字(替代原来的实色方框)
+		descText = new FlxText(rightX + 52, panelY + panelH - 112, FlxG.width - rightX - 36 - 92, "", 18);
+		descText.setFormat(Paths.font("vcr.ttf"), 18, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.LEFT);
 		add(descText);
+		descBar = new FlxSprite(rightX + 34, panelY + panelH - 108);
+		descBar.pixels = MD3Rounded.createBitmap(3, 140, 1);
+		descBar.color = MD3Theme.primary;
+		descBar.alpha = 0.8;
+		descBarRect = FlxRect.get(0, 0, 3, 0);
+		descBar.clipRect = descBarRect;
+		add(descBar);
 
 		// 右上角自绘返回按钮(不用虚拟按键)
 		backBtn = new FlxSprite(FlxG.width - 36 - 48, 18);
@@ -453,18 +539,35 @@ class OptionsState extends MusicBeatState
 
 	function isSpecial(cat:String):Bool return specialCats.contains(cat);
 
+	// 左侧分类图标(自绘白色线条, 由 FlxSprite.color 染色)
+	function catIconOf(cat:String):openfl.display.BitmapData
+	{
+		return switch (cat)
+		{
+			case '视觉效果': MD3Rounded.createIconSparkle(20, 2);
+			case '游戏玩法': MD3Rounded.createIconNote(20, 2);
+			case '图像设置': MD3Rounded.createImageIcon(20, 2);
+			case '音符颜色': MD3Rounded.createIconPalette(20, 2);
+			case '按键设置': MD3Rounded.createIconKeyboard(20, 2);
+			case '延迟与连击校准': MD3Rounded.createIconClock(20, 2);
+			default: MD3Rounded.createIconStar(20, 2);
+		}
+	}
+
 	function switchCategory(idx:Int):Void
 	{
 		ClientPrefs.saveSettings();
-		curCat = idx;
-		var cat:String = allCats[curCat];
+		var cat:String = allCats[idx];
 
+		// 工具页(音符颜色 / 按键设置 / 延迟校准)是独立界面: 只打开它,
+		// 不动左侧高亮和右侧内容 —— 返回后高亮仍停在当前正在看的这个分类上。
 		if (isSpecial(cat))
 		{
 			openSpecial(cat);
 			return;
 		}
 
+		curCat = idx;
 		rebuildOptions(cat);
 	}
 
@@ -493,21 +596,30 @@ class OptionsState extends MusicBeatState
 		valueTexts = [for (i in 0...optionsArray.length) null];
 		valueTextLastVal = [for (i in 0...optionsArray.length) null];
 		optionCards = [];
+		// 入场动画: 每行一个进度 + 错峰延迟(下标越大越晚出现)
+		enterK = [for (i in 0...optionsArray.length) 0.0];
+		enterDelay = [for (i in 0...optionsArray.length) 0.02 + i * 0.028];
 		rightTitle.text = cat;
+		catCount.text = '共 ' + optionsArray.length + ' 项';
+		titleK = 0;
+		headK = 0;
+		descK = 0.2;
 
 		for (i in 0...optionsArray.length)
 		{
 			var opt:Option = optionsArray[i];
 
-			var optionText:OptionNameText = new OptionNameText(rightX + 66, rowsStartY, opt.name, 20);
+			var optionText:OptionNameText = new OptionNameText(rightX + 66 + 34, rowsStartY + i * rowSpacing, opt.name, 20);
 			optionText.isMenuItem = true;
 			optionText.targetY = i;
 			optionText.distancePerItem.y = rowSpacing;
+			optionText.alpha = 0;
 			grpOptions.add(optionText);
 
-			var card:FlxSprite = new FlxSprite(rightX + 24, 0);
+			var card:FlxSprite = new FlxSprite(rightX + 24 + 34, rowsStartY + i * rowSpacing - 9);
 			card.pixels = FrostPanel.skin(FlxG.width - rightX - 36 - 48, 48, 14);
 			card.color = MD3Theme.surfaceContainerHigh;
+			card.alpha = 0;
 			grpCards.add(card);
 			optionCards.push(card);
 
@@ -520,6 +632,8 @@ class OptionsState extends MusicBeatState
 					updateTextFrom(opt);
 					ClientPrefs.saveSettings();
 				});
+				sw.directAlpha = true;	// 组透明度直接下发, 入场淡入才能生效
+				sw.alpha = 0;
 				switches[i] = sw;
 				grpWidgets.add(sw);
 			}
@@ -534,10 +648,13 @@ class OptionsState extends MusicBeatState
 					sliderSavePending = true;
 					sliderSaveTimer = 0.4;
 				};
+				sl.directAlpha = true;
+				sl.alpha = 0;
 				sliders[i] = sl;
 				grpWidgets.add(sl);
 				var vTxt = new FlxText(widgetRight - 130, 0, 110, "", 18);
 				vTxt.setFormat(Paths.font("vcr.ttf"), 18, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.RIGHT);
+				vTxt.alpha = 0;
 				valueTexts[i] = vTxt;
 				grpWidgets.add(vTxt);
 			}
@@ -545,12 +662,14 @@ class OptionsState extends MusicBeatState
 			{
 				var vTxt = new FlxText(widgetRight - 220, 0, 210, "", 18);
 				vTxt.setFormat(Paths.font("vcr.ttf"), 18, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.RIGHT);
+				vTxt.alpha = 0;
 				valueTexts[i] = vTxt;
 				grpWidgets.add(vTxt);
 			}
 			updateTextFrom(opt);
 		}
-		changeSelection();
+		// 切换分区时由触控那边播过切换音了, 这里不再叠一次
+		changeSelection(0, false);
 	}
 
 	function updateTextFrom(option:Option):Void
@@ -566,7 +685,7 @@ class OptionsState extends MusicBeatState
 
 	// ==================== 选择与确认 ====================
 
-	function changeSelection(change:Int = 0):Void
+	function changeSelection(change:Int = 0, playSound:Bool = true):Void
 	{
 		if (optionsArray.length == 0) return;
 		curSelected += change;
@@ -580,23 +699,24 @@ class OptionsState extends MusicBeatState
 		if (scrollOffset > optionsArray.length - visibleRows) scrollOffset = optionsArray.length - visibleRows;
 		if (scrollOffset < 0) scrollOffset = 0;
 
-		FlxG.sound.play(Paths.sound('scrollMenu'), 0.6);
+		if (playSound) FlxG.sound.play(Paths.sound('scrollMenu'), 0.6);
 
 		var curOpt = curOption;
 		descText.text = (curOpt != null && curOpt.description != null) ? curOpt.description : '';
-		descText.y = panelY + panelH - 106;
-		descBox.setPosition(descText.x - 10, descText.y - 10);
-		descBox.setGraphicSize(Std.int(descText.width + 20), Std.int(descText.height + 20));
-		descBox.updateHitbox();
+		descText.y = panelY + panelH - 112;
+		// 说明区引号条: 高度跟随文字行数(用裁剪而不是重新生成贴图, 零 GC), 换说明时轻微淡入
+		var dh:Float = descText.height;
+		if (dh > 140) dh = 140;
+		descBarRect.height = dh;
+		descBar.clipRect = descBarRect;
+		descBar.y = descText.y + 1;
+		if (descK > 0.9) descK = 0.55;
 
 		for (i in 0...grpOptions.members.length)
 		{
 			var item = grpOptions.members[i];
 			item.targetY = i - scrollOffset;
-			item.alpha = (i == curSelected) ? 1 : 0.6;
 		}
-		for (i in 0...valueTexts.length)
-			if (valueTexts[i] != null) valueTexts[i].alpha = (i == curSelected) ? 1 : 0.55;
 	}
 
 	function acceptOption():Void
@@ -684,50 +804,105 @@ class OptionsState extends MusicBeatState
 			}
 		}
 
-		// 选项行定位(滚动窗口内) + 卡片跟随 + 选中高亮 + 越界隐藏
+		// ===== 入场动画: 标题 / 强调线 / 说明 淡入 =====
+		if (titleK < 1)
+		{
+			titleK += (1 - titleK) * (1 - Math.exp(-elapsed * 15));
+			if (titleK > 0.995) titleK = 1;
+			rightTitle.alpha = titleK;
+			rightTitle.x = rightX + 28 + (1 - titleK) * 18;
+			catCount.alpha = 0.8 * titleK;
+		}
+		if (headK < 1)
+		{
+			headK += (1 - headK) * (1 - Math.exp(-elapsed * 13));
+			if (headK > 0.995) headK = 1;
+			lineRect.width = 46 * headK;
+			headLine.clipRect = lineRect;	// 只在展开过程中重设裁剪, 收敛后不再每帧刷新
+		}
+		if (descK < 1)
+		{
+			descK += (1 - descK) * (1 - Math.exp(-elapsed * 16));
+			if (descK > 0.995) descK = 1;
+			descText.alpha = descK;
+			descBar.alpha = 0.8 * descK;
+		}
+
+		// ===== 选项行: 错峰入场(右滑+淡入) + 滚动定位 + 选中高亮 =====
 		for (i in 0...grpOptions.members.length)
 		{
 			var row = grpOptions.members[i];
 			if (row == null) continue;
+			var k:Float = enterK[i];
+			if (k < 1)
+			{
+				if (enterDelay[i] > 0) enterDelay[i] -= elapsed;
+				else
+				{
+					k += (1 - k) * (1 - Math.exp(-elapsed * 17));
+					if (k > 0.995) k = 1;
+					enterK[i] = k;
+				}
+			}
 			row.targetY = i - scrollOffset;
 			var rowY:Float = rowsStartY + row.targetY * rowSpacing;
-			row.y = FlxMath.lerp(rowY, row.y, Math.exp(-elapsed * 12));
-			row.x = rightX + 66;
+			row.y = FlxMath.lerp(rowY, row.y, Math.exp(-elapsed * 14));
+			row.x = rightX + 66 + (1 - k) * 34;
+			var sel:Bool = (i == curSelected);
+			row.alpha = (sel ? 1 : 0.58) * k;
 			// 卡片高48, 底边不得越过说明框顶部, 避免盖住最后一行
-			row.visible = (rowY >= panelY + 52 && rowY + 48 <= panelY + panelH - 132);
+			row.visible = (rowY >= panelY + 48 && rowY + 48 <= panelY + panelH - 132);
 			if (optionCards[i] != null)
 			{
-				optionCards[i].x = rightX + 24;
-				optionCards[i].y = row.y - 9;
-				optionCards[i].visible = row.visible;
-				optionCards[i].color = (i == curSelected) ? MD3Theme.primaryContainer : MD3Theme.surfaceContainerHigh;
-				optionCards[i].alpha = (i == curSelected) ? 1.0 : FrostPanel.cardAlpha(0.65);
+				var card:FlxSprite = optionCards[i];
+				card.x = rightX + 24 + (1 - k) * 34;
+				card.y = row.y - 9;
+				card.visible = row.visible;
+				card.color = sel ? MD3Theme.primaryContainer : MD3Theme.surfaceContainerHigh;
+				card.alpha = (sel ? 1.0 : FrostPanel.cardAlpha(0.65)) * k;
 			}
 		}
-		// 自绘控件跟随行 + 值同步
+
+		// 选中行指示条: 平滑滑到当前选中行, 行不可见时淡出
+		if (optionCards.length > 0 && curSelected >= 0 && curSelected < grpOptions.members.length
+			&& grpOptions.members[curSelected] != null)
+		{
+			var srow = grpOptions.members[curSelected];
+			accentY = FlxMath.lerp(accentY, srow.y, 1 - Math.exp(-elapsed * 16));
+			var targetA:Float = srow.visible ? enterK[curSelected] : 0;
+			accentA = FlxMath.lerp(accentA, targetA, 1 - Math.exp(-elapsed * 15));
+		}
+		else accentA = 0;
+		rowAccent.y = accentY;
+		rowAccent.alpha = accentA;
+
+		// ===== 自绘控件跟随行 + 值同步 + 同步淡入 =====
 		var widgetRight:Float = rightX + (FlxG.width - rightX - 36) - 96;
 		for (i in 0...optionCards.length)
 		{
 			var row = grpOptions.members[i];
 			if (row == null || optionsArray[i] == null) continue;
 			var opt:Option = optionsArray[i];
+			var k:Float = enterK[i];
 			if (switches[i] != null)
 			{
-				switches[i].x = widgetRight - 64;
+				switches[i].x = widgetRight - 64 + (1 - k) * 34;
 				switches[i].y = row.y + 8;
 				switches[i].visible = row.visible;
+				if (switches[i].alpha != k) switches[i].alpha = k;
 				switches[i].on = (opt.getValue() == true);
 			}
 			if (sliders[i] != null)
 			{
-				sliders[i].x = widgetRight - 430;
+				sliders[i].x = widgetRight - 430 + (1 - k) * 34;
 				sliders[i].y = row.y + 18;
 				sliders[i].visible = row.visible;
+				if (sliders[i].alpha != k) sliders[i].alpha = k;
 				if (!sliders[i].dragging) sliders[i].setValue(opt.getValue());
 			}
 			if (valueTexts[i] != null)
 			{
-				valueTexts[i].x = widgetRight - 200;
+				valueTexts[i].x = widgetRight - 200 + (1 - k) * 34;
 				valueTexts[i].y = row.y + 14;
 				valueTexts[i].visible = row.visible;
 				// Option.text 是转发给 child(原版AttachedText)的代理, 本界面没有 child 会返回 null
@@ -741,17 +916,34 @@ class OptionsState extends MusicBeatState
 					var disp:String = opt.displayFormat;
 					valueTexts[i].text = disp.replace('%v', Std.string(val)).replace('%d', Std.string(opt.defaultValue));
 				}
-				valueTexts[i].alpha = (i == curSelected) ? 1 : 0.6;
+				valueTexts[i].alpha = ((i == curSelected) ? 1 : 0.6) * k;
 			}
 		}
 
-		// 左侧分类文字位置与高亮
+		// ===== 左侧分类: 选中胶囊平滑滑动 + 图标/文字配色 =====
+		var pillTarget:Float = panelY + 74 + curCat * 56 - 8;
+		if (!pillReady)
+		{
+			pillY = pillTarget;
+			pillReady = true;
+		}
+		else pillY = FlxMath.lerp(pillY, pillTarget, 1 - Math.exp(-elapsed * 15));
+		catPill.y = pillY;
 		for (i in 0...catTexts.members.length)
 		{
 			var ct = catTexts.members[i];
+			if (ct == null) continue;
 			ct.y = panelY + 74 + i * 56;
-			ct.color = (i == curCat) ? MD3Theme.primary : MD3Theme.onSurfaceVariant;
-			ct.alpha = (i == curCat) ? 1 : 0.8;
+			var sel:Bool = (i == curCat);
+			ct.color = sel ? MD3Theme.primary : MD3Theme.onSurfaceVariant;
+			ct.alpha = sel ? 1 : 0.78;
+			var ic = catIcons.members[i];
+			if (ic != null)
+			{
+				ic.y = ct.y + 3;
+				ic.color = sel ? MD3Theme.primary : MD3Theme.onSurfaceVariant;
+				ic.alpha = sel ? 1 : 0.7;
+			}
 		}
 
 		// ===== 触控 =====

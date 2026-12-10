@@ -234,6 +234,101 @@ class MD3Rounded
 		return bd;
 	}
 
+	// ==================== 设置页装饰与图标 ====================
+
+	/**
+	 * 垂直渐变(逐行 1px 填充): 用于背景顶部辉光 / 底部压暗。
+	 * 一次生成静态贴图, 之后零每帧开销。
+	 */
+	public static function createVerticalGradient(w:Int, h:Int, color:Int, topAlpha:Float, bottomAlpha:Float):openfl.display.BitmapData
+	{
+		if (w < 1) w = 1;
+		if (h < 1) h = 1;
+		var bd = new openfl.display.BitmapData(w, h, true, 0x00000000);
+		var s = new openfl.display.Shape();
+		for (y in 0...h)
+		{
+			var t:Float = (h > 1) ? y / (h - 1) : 0;
+			s.graphics.beginFill(color, topAlpha + (bottomAlpha - topAlpha) * t);
+			s.graphics.drawRect(0, y, w, 1);
+			s.graphics.endFill();
+		}
+		bd.draw(s, null, null, null, null, true);
+		return bd;
+	}
+
+	/** 四角星闪光: 视觉效果分类 */
+	public static function createIconSparkle(size:Int, thickness:Int):openfl.display.BitmapData
+	{
+		var bd = newIconCanvas(size);
+		var s = new openfl.display.Shape();
+		var pts:Array<Float> = [0.5, 0.08, 0.62, 0.38, 0.92, 0.5, 0.62, 0.62, 0.5, 0.92, 0.38, 0.62, 0.08, 0.5, 0.38, 0.38];
+		s.graphics.lineStyle(thickness, 0xFFFFFF, 1);
+		for (i in 0...8)
+		{
+			var px:Float = pts[i * 2] * size;
+			var py:Float = pts[i * 2 + 1] * size;
+			if (i == 0) s.graphics.moveTo(px, py);
+			else s.graphics.lineTo(px, py);
+		}
+		s.graphics.lineTo(pts[0] * size, pts[1] * size);
+		bd.draw(s, null, null, null, null, true);
+		return bd;
+	}
+
+	/** 调色板: 音符颜色分类 */
+	public static function createIconPalette(size:Int, thickness:Int):openfl.display.BitmapData
+	{
+		var bd = newIconCanvas(size);
+		var s = new openfl.display.Shape();
+		var c:Float = size / 2;
+		s.graphics.lineStyle(thickness, 0xFFFFFF, 1);
+		s.graphics.drawCircle(c, c, size * 0.34);
+		s.graphics.beginFill(0xFFFFFF, 1);
+		s.graphics.drawCircle(size * 0.4, size * 0.42, size * 0.06);
+		s.graphics.drawCircle(size * 0.58, size * 0.44, size * 0.06);
+		s.graphics.drawCircle(size * 0.6, size * 0.62, size * 0.06);
+		s.graphics.endFill();
+		bd.draw(s, null, null, null, null, true);
+		return bd;
+	}
+
+	/** 键盘: 按键设置分类 */
+	public static function createIconKeyboard(size:Int, thickness:Int):openfl.display.BitmapData
+	{
+		var bd = newIconCanvas(size);
+		var s = new openfl.display.Shape();
+		s.graphics.lineStyle(thickness, 0xFFFFFF, 1);
+		s.graphics.drawRoundRect(size * 0.1, size * 0.28, size * 0.8, size * 0.46, thickness * 2, thickness * 2);
+		s.graphics.beginFill(0xFFFFFF, 1);
+		var y0:Float = size * 0.42;
+		var y1:Float = size * 0.58;
+		for (r in 0...2)
+		{
+			var yy:Float = (r == 0) ? y0 : y1;
+			for (i in 0...4)
+				s.graphics.drawRect(size * (0.2 + i * 0.165), yy, size * 0.08, size * 0.06);
+		}
+		s.graphics.endFill();
+		bd.draw(s, null, null, null, null, true);
+		return bd;
+	}
+
+	/** 时钟: 延迟与连击校准分类 */
+	public static function createIconClock(size:Int, thickness:Int):openfl.display.BitmapData
+	{
+		var bd = newIconCanvas(size);
+		var s = new openfl.display.Shape();
+		var c:Float = size / 2;
+		s.graphics.lineStyle(thickness, 0xFFFFFF, 1);
+		s.graphics.drawCircle(c, c, size * 0.36);
+		s.graphics.moveTo(c, c - size * 0.22);
+		s.graphics.lineTo(c, c);
+		s.graphics.lineTo(c + size * 0.18, c + size * 0.1);
+		bd.draw(s, null, null, null, null, true);
+		return bd;
+	}
+
 	/** 猫耳(两只白色实心三角, 用 FlxSprite.color 染成 primary), 用于标题装饰 */
 	public static function createCatEars(width:Int, height:Int):openfl.display.BitmapData
 	{
