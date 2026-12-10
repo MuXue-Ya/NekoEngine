@@ -89,7 +89,7 @@ class AISettingsSubState extends MusicBeatSubstate
 		var t:FlxText = new FlxText(px + 32, y, 400, label, 16);
 		t.setFormat(Paths.font('vcr.ttf'), 16, MD3Theme.onSurfaceVariant);
 		add(t);
-		var box:FlxInputText = new FlxInputText(px + 32, y + 22, BOX_W, '', 17);
+		var box:FlxInputText = new FlxInputText(Std.int(px + 32), Std.int(y + 22), Std.int(BOX_W), '', 17);
 		box.setFormat(Paths.font('vcr.ttf'), 17, FlxColor.WHITE, LEFT, OUTLINE_FAST, FlxColor.BLACK);
 		box.background = true;
 		box.backgroundColor = 0xCC211F26;

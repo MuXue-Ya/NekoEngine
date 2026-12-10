@@ -2,6 +2,7 @@ package states;
 
 import flixel.FlxG;
 import flixel.FlxSprite;
+import flixel.FlxBasic;
 import flixel.group.FlxSpriteGroup;
 import flixel.text.FlxText;
 import flixel.util.FlxColor;
@@ -97,7 +98,7 @@ class ChatState extends MusicBeatState
 		add(statusText);
 
 		// 输入框
-		inputBox = new FlxInputText(PAD, FlxG.height - INPUT_H - 8, FlxG.width - PAD * 2 - 96, '', 18);
+		inputBox = new FlxInputText(Std.int(PAD), Std.int(FlxG.height - INPUT_H - 8), Std.int(FlxG.width - PAD * 2 - 96), '', 18);
 		inputBox.setFormat(Paths.font('vcr.ttf'), 18, FlxColor.WHITE, LEFT, OUTLINE_FAST, FlxColor.BLACK);
 		inputBox.backgroundColor = 0xCC211F26;
 		inputBox.borderColor = 0x55FFFFFF;

@@ -107,9 +107,9 @@ class NekoChat
 			busy = false;
 			if (onErr != null) onErr(prettyError(err));
 		};
-		#if (sys && mobile)
-		// haxe.Http 在 sys 目标走异步队列, 这里再垫一层线程确保网络不占主线程
-		sys.thread.Thread.create(function():Void {
+		#if cpp
+		// 垫一层原生线程确保网络不占主线程(cpp.vm.Thread 在 hxcpp 稳定可用)
+		cpp.vm.Thread.create(function():Void {
 			try { http.request(false); }
 			catch (e:Dynamic) { busy = false; if (onErr != null) onErr('网络请求失败: ' + e); }
 		});
