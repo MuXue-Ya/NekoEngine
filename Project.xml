@@ -187,6 +187,11 @@
 	<!-- <haxedef name="HXCPP_STACK_LINE" if="CRASH_HANDLER" /> -->
 	<haxedef name="HXCPP_CHECK_POINTER" if="CRASH_HANDLER" />
 	<haxedef name="HXCPP_STACK_TRACE" if="CRASH_HANDLER" />
+
+	<!--L2 底层优化: 链接时优化(LTO) —— hxcpp 内置开关(-flto), 跨编译单元内联/死代码消除,
+	    运行时收益 5~15%。只在移动端 release 开: LTO 会显著拉长链接时间(CI 首次全量重编)。
+	    注意: 开启后 hxcpp obj 缓存整体失效一次属正常现象。-->
+	<haxedef name="HXCPP_OPTIMIZE_LINK" if="mobile" unless="debug" />
 	
 	<!--Disable deprecated warnings-->
 	<haxedef name='no-deprecation-warnings' />

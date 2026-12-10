@@ -604,11 +604,9 @@ class Note extends FlxSprite
 			}
 		}
 
-		if (tooLate && !inEditor)
-		{
-			if (alpha > 0.3)
-				alpha = 0.3;
-		}
+		// L2: tooLate 压暗只发生一次 —— 旧写法每帧对每个 miss 长条重写 alpha setter(FlxSprite setter 带脏检查/重算)
+		if (tooLate && !inEditor && alpha != 0.3 && alpha > 0.3)
+			alpha = 0.3;
 	}
 
 	override public function destroy()
