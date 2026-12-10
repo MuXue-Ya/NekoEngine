@@ -60,7 +60,7 @@ class NekoChat
 	public static function send(onOk:String->Void, onErr:String->Void):Void
 	{
 		if (busy) { if (onErr != null) onErr('上一条还没回复完喵'); return; }
-		var key:String = ClientPrefs.data.aiApiKey;
+		var key:String = ClientPrefs.data.getAiKey();
 		if (key == null || key.trim().length == 0) { if (onErr != null) onErr('请先到 设置 → AI 填写 API 密钥'); return; }
 
 		// 请求体

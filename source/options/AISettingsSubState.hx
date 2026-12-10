@@ -64,9 +64,9 @@ class AISettingsSubState extends MusicBeatSubstate
 		modelBox = addField('模型名', 'deepseek-chat', px, y); y += BOX_H + 64;
 		systemBox = addField('人设(系统提示词)', '猫娘人格随意写喵', px, y); y += BOX_H + 56;
 
-		// 预填
+		// 预填(密钥从内存/存档密文解密取)
 		apiUrlBox.text = ClientPrefs.data.aiApiUrl;
-		apiKeyBox.text = ClientPrefs.data.aiApiKey;
+		apiKeyBox.text = ClientPrefs.data.getAiKey();
 		modelBox.text = ClientPrefs.data.aiModel;
 		systemBox.text = ClientPrefs.data.aiSystem;
 
@@ -104,7 +104,7 @@ class AISettingsSubState extends MusicBeatSubstate
 	function saveAll():Void
 	{
 		ClientPrefs.data.aiApiUrl = apiUrlBox.text.trim();
-		ClientPrefs.data.aiApiKey = apiKeyBox.text;
+		ClientPrefs.data.setAiKey(apiKeyBox.text);	// 加密入存档, 内存留明文
 		ClientPrefs.data.aiModel = modelBox.text.trim().length > 0 ? modelBox.text.trim() : 'deepseek-chat';
 		ClientPrefs.data.aiSystem = systemBox.text;
 		ClientPrefs.saveSettings();

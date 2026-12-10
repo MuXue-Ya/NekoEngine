@@ -16,9 +16,26 @@ import states.TitleState;
 
 	// ===== AI 聊天(OpenAI 兼容 /chat/completions) =====
 	public var aiApiUrl:String = 'https://api.deepseek.com';	// 服务根地址(不带 /chat/completions)
-	public var aiApiKey:String = '';							// 密钥, 只存本机存档
+	public var aiApiKey:String = '';						// 运行时明文密钥(仅内存, 不写进存档)
+	public var aiApiKeyEnc:String = '';							// AES-256-CBC 加密后的密钥(KeyVault), 存档里无明文
 	public var aiModel:String = 'deepseek-chat';				// 模型名
 	public var aiSystem:String = '你是一只可爱的猫娘，回答简短可爱，偶尔喵~';	// 系统提示词(人设)
+
+	/** 保存明文密钥: 加密入存档 + 内存留一份 */
+	public function setAiKey(plain:String):Void
+	{
+		aiApiKey = (plain == null ? '' : plain);
+		aiApiKeyEnc = KeyVault.encryptKey(aiApiKey);
+	}
+
+	/** 读明文密钥: 内存优先, 没有则从存档密文解密 */
+	public function getAiKey():String
+	{
+		if (aiApiKey != null && aiApiKey.length > 0) return aiApiKey;
+		if (aiApiKeyEnc != null && aiApiKeyEnc.length > 0)
+			aiApiKey = KeyVault.decryptKey(aiApiKeyEnc);
+		return aiApiKey == null ? '' : aiApiKey;
+	}
 	public var flashing:Bool = true;
 	public var autoPause:Bool = true;
 	public var antialiasing:Bool = true;
@@ -169,7 +186,10 @@ class ClientPrefs {
 
 	public static function saveSettings() {
 		for (key in Reflect.fields(data))
+		{
+			if (key == 'aiApiKey') continue;	// 明文密钥绝不落盘
 			Reflect.setField(FlxG.save.data, key, Reflect.field(data, key));
+		}
 
 		#if ACHIEVEMENTS_ALLOWED Achievements.save(); #end
 		FlxG.save.flush();
@@ -232,6 +252,10 @@ class ClientPrefs {
 		#if DISCORD_ALLOWED
 		DiscordClient.check();
 		#end
+
+		// AI 密钥: 从存档密文解密进内存(仅本次会话)
+		if ((data.aiApiKey == null || data.aiApiKey.length == 0) && data.aiApiKeyEnc != null && data.aiApiKeyEnc.length > 0)
+			data.aiApiKey = KeyVault.decryptKey(data.aiApiKeyEnc);
 
 		// controls on a separate save file
 		var save:FlxSave = new FlxSave();
