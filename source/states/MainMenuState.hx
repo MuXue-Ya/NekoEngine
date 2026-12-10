@@ -10,6 +10,7 @@ import options.OptionsState;
 import mobile.backend.utils.TouchMenuUtil;
 import ui.md3.MD3Rounded;
 import ui.md3.MD3Theme;
+import ui.md3.FrostPanel;
 
 /**
  * 主菜单 (MD3):
@@ -90,7 +91,7 @@ class MainMenuState extends MusicBeatState
 		shade.updateHitbox();
 		shade.screenCenter();
 		shade.scrollFactor.set();
-		shade.alpha = 0.65;
+		shade.alpha = FrostPanel.shadeAlpha(0.65);
 		add(shade);
 
 		// ===== 左侧标题区 =====
@@ -141,14 +142,14 @@ class MainMenuState extends MusicBeatState
 			var cy:Float = listY + i * (cardH + gap);
 
 			var card:FlxSprite = new FlxSprite(listX, cy);
-			card.pixels = MD3Rounded.createBitmap(cardW, cardH, 16);
+			card.pixels = FrostPanel.skin(cardW, cardH, 16);
 			card.color = MD3Theme.surfaceContainer;
-			card.alpha = 0.85;
+			card.alpha = FrostPanel.cardAlpha(0.85);
 			add(card);
 			cards.push(card);
 
 			var iconBase:FlxSprite = new FlxSprite(listX + 10, cy + 10);
-			iconBase.pixels = MD3Rounded.createBitmap(44, 44, 12);
+			iconBase.pixels = FrostPanel.skin(44, 44, 12);
 			iconBase.color = MD3Theme.primaryContainer;
 			add(iconBase);
 			iconBases.push(iconBase);
@@ -178,7 +179,7 @@ class MainMenuState extends MusicBeatState
 		for (i in 0...optionShit.length)
 		{
 			var sel:Bool = (i == curSelected);
-			animateIn(cards[i], sel ? 1 : 0.85, i * 0.04);
+			animateIn(cards[i], sel ? 1.0 : FrostPanel.cardAlpha(0.85), i * 0.04);
 			animateIn(iconBases[i], 1, i * 0.04);
 			animateIn(icons[i], 1, i * 0.04);
 			animateIn(nameTexts[i], sel ? 1 : 0.7, i * 0.04);
@@ -216,7 +217,7 @@ class MainMenuState extends MusicBeatState
 		{
 			var sel:Bool = (i == curSelected);
 			cards[i].color = sel ? MD3Theme.primaryContainer : MD3Theme.surfaceContainer;
-			cards[i].alpha = sel ? 1 : 0.85;
+			cards[i].alpha = sel ? 1.0 : FrostPanel.cardAlpha(0.85);
 			bars[i].visible = sel;
 			iconBases[i].color = sel ? MD3Theme.primary : MD3Theme.primaryContainer;
 			nameTexts[i].color = sel ? MD3Theme.onSurface : MD3Theme.onSurfaceVariant;

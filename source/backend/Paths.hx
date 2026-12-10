@@ -202,7 +202,7 @@ class Paths
 
 		if (freed <= 0) return giantLog;
 		texSweptMB += freedMB;
-		return (giantLog.length > 0 ? giantLog + ' ' : '') + '[纹理] 回收 ' + freed + ' 张/' + Math.round(freedMB) + 'MB 显存=' + Math.round(gpuTotalMB)
+		return (giantLog.length > 0 ? giantLog + ' ' : '') + '纹理管家 回收 ' + freed + ' 张/' + Math.round(freedMB) + 'MB 显存=' + Math.round(gpuTotalMB)
 			+ '→' + Math.round(total) + 'MB (预算=' + Math.round(texBudgetMB) + 'MB 累计=' + Math.round(texSweptMB) + 'MB)';
 		#else
 		return '';
@@ -422,7 +422,7 @@ class Paths
 		if (ms < 50) return;
 		var st:String = Type.getClassName(Type.getClass(flixel.FlxG.state));
 		if (st == null || st.indexOf('PlayState') < 0) return;
-		backend.PerfProbe.log('[首载] ' + kind + ' ' + file.substr(file.lastIndexOf('/') + 1) + ' ' + Math.round(ms) + 'ms');
+		backend.PerfProbe.log('首载 ' + kind + ' ' + file.substr(file.lastIndexOf('/') + 1) + ' ' + Math.round(ms) + 'ms');
 	}
 
 	public static var currentTrackedAssets:Map<String, FlxGraphic> = [];
@@ -668,7 +668,7 @@ class Paths
 	{
 		#if mobile
 		var cost:Float = haxe.Timer.stamp() * 1000 - t0;
-		if (cost >= 30) backend.PerfProbe.log('[图集] ' + key + ' 解析=' + Math.round(cost) + 'ms');
+		if (cost >= 30) backend.PerfProbe.log('图集 ' + key + ' 解析=' + Math.round(cost) + 'ms');
 		#end
 	}
 

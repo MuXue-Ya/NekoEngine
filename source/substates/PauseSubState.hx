@@ -14,6 +14,7 @@ import options.OptionsState;
 import ui.md3.MD3Rounded;
 import ui.md3.MD3Theme;
 import ui.md3.MD3Switch;
+import ui.md3.FrostPanel;
 
 /**
  * 暂停 (MD3 双面板): 左=菜单列表(继续/重开/难度/打谱/设置/退出), 右=歌曲信息+计数+评分。
@@ -96,7 +97,7 @@ class PauseSubState extends MusicBeatSubstate
 		bg = new FlxSprite().makeGraphic(FlxG.width, FlxG.height, MD3Theme.surface);
 		bg.alpha = 0;
 		add(bg);
-		FlxTween.tween(bg, {alpha: 0.88}, 0.25, {ease: FlxEase.quartOut});
+		FlxTween.tween(bg, {alpha: FrostPanel.shadeAlpha(0.88)}, 0.25, {ease: FlxEase.quartOut});
 
 		titleText = new FlxText(0, 14, FlxG.width, '已暂停', 28);
 		titleText.setFormat(Paths.font('vcr.ttf'), 28, MD3Theme.onSurface, CENTER);
@@ -110,8 +111,9 @@ class PauseSubState extends MusicBeatSubstate
 
 		// ===== 左面板: 菜单 =====
 		var leftPanel:FlxSprite = new FlxSprite(36, 80);
-		leftPanel.pixels = MD3Rounded.createBitmap(520, 360, 18);
+		leftPanel.pixels = FrostPanel.skin(520, 360, 18);
 		leftPanel.color = MD3Theme.surfaceContainer;
+		leftPanel.alpha = FrostPanel.cardAlpha(1.0);
 		add(leftPanel);
 		var leftCap:FlxText = new FlxText(56, 92, 0, '菜单', 14);
 		leftCap.setFormat(Paths.font('vcr.ttf'), 14, MD3Theme.onSurfaceVariant);
@@ -119,8 +121,9 @@ class PauseSubState extends MusicBeatSubstate
 
 		// ===== 右面板: 歌曲信息/计数/评分 =====
 		var rightPanel:FlxSprite = new FlxSprite(572, 80);
-		rightPanel.pixels = MD3Rounded.createBitmap(672, 360, 18);
+		rightPanel.pixels = FrostPanel.skin(672, 360, 18);
 		rightPanel.color = MD3Theme.surfaceContainer;
+		rightPanel.alpha = FrostPanel.cardAlpha(1.0);
 		add(rightPanel);
 		var rightCap:FlxText = new FlxText(600, 92, 0, '歌曲信息', 14);
 		rightCap.setFormat(Paths.font('vcr.ttf'), 14, MD3Theme.onSurfaceVariant);
@@ -494,7 +497,7 @@ class PauseSubState extends MusicBeatSubstate
 			var cy:Float = 118 + i * 44;
 
 			var card:FlxSprite = new FlxSprite(56, cy);
-			card.pixels = MD3Rounded.createBitmap(480, 40, 10);
+			card.pixels = FrostPanel.skin(480, 40, 10);
 			card.color = MD3Theme.surfaceContainerHigh;
 			add(card);
 			allRowMembers.push(card);

@@ -18,7 +18,7 @@ import sys.io.FileOutput;
  *   - 尖帧(>40ms)逐条记录(每秒最多10条, 防刷屏)
  *   - GC 事件由 FPSCounter 回调, 带当帧耗时
  *   - 状态切换逐条记录
- * 日志: <StorageSystem目录>/debug/perf_log.txt, 每次启动重建, 超过1MB在下次启动时截断。
+ * 日志: <StorageSystem目录>/debug/perf_log.md (Markdown 表格), 每次启动重建。
  * 全程原生计时(haxe.Timer.stamp), 无每帧堆分配; 每约2秒批量落盘一次。
  * 注意: 固定步长模式下 preUpdate 每逻辑步触发一次, frameMs 为步间隔; 帧数补偿开启时=真实帧间隔。
  */
@@ -110,9 +110,10 @@ class PerfProbe
 		{
 			var dir:String = mobile.backend.StorageSystem.getDirectory() + '/debug';
 			if (!FileSystem.exists(dir)) FileSystem.createDirectory(dir);
-			filePath = dir + '/perf_log.txt';
+			filePath = dir + '/perf_log.md';
 			File.saveContent(filePath, '');	// 每次启动重建, 一份日志对应一次运行
-			push('=== PerfProbe 启动 ===');
+			mdTables.clear();
+			push('# PerfProbe 性能日志');
 			pushBootInfo();
 			
 			flush();
@@ -135,9 +136,8 @@ class PerfProbe
 			var model:String = readPropLine(prop, 'ro.product.model');
 			var market:String = readPropLine(prop, 'ro.product.marketname');
 			var ver:String = readPropLine(prop, 'ro.build.version.release');
-			var line:String = '设备: ' + ((market != null && market.length > 0) ? market : model);
-			if (ver != null && ver.length > 0) line += '  |  Android ' + ver;
-			push(line);
+			pushMdRow('env', ['设备', (market != null && market.length > 0) ? market : model]);
+			if (ver != null && ver.length > 0) pushMdRow('env', ['系统', 'Android ' + ver]);
 		}
 		catch (e:Dynamic) {}
 		try
@@ -145,7 +145,7 @@ class PerfProbe
 			var w:Int = FlxG.stage.application.window.width;
 			var h:Int = FlxG.stage.application.window.height;
 			var hz:Float = FlxG.stage.application.window.displayMode.refreshRate;
-			push('屏幕: ' + w + 'x' + h + ' @' + Math.round(hz) + 'Hz');
+			pushMdRow('env', ['屏幕', w + 'x' + h + ' @' + Math.round(hz) + 'Hz']);
 		}
 		catch (e2:Dynamic) {}
 		try
@@ -156,11 +156,11 @@ class PerfProbe
 			{
 				var endIdx:Int = mi.indexOf('kB', idx);
 				var kb:Float = Std.parseFloat(mi.substr(idx + 9, endIdx - idx - 9));
-				if (!Math.isNaN(kb) && kb > 0) push('总内存: ' + Math.round(kb / 1048576) + 'GB');
+				if (!Math.isNaN(kb) && kb > 0) pushMdRow('env', ['总内存', Math.round(kb / 1048576) + 'GB']);
 			}
 		}
 		catch (e3:Dynamic) {}
-		push('引擎: Psych Engine 0.7.3 (NekoEngine 安卓移植)');
+		pushMdRow('env', ['引擎', 'Psych Engine 0.7.3 (NekoEngine 安卓移植)']);
 	}
 
 	// ===== 每帧钩子(由 Main.hx 注册到 FlxG.signals) =====
@@ -199,8 +199,8 @@ class PerfProbe
 			if (frameMs > 40 && frameMs < 5000 && spikeSec < 10)
 			{
 				// 逐帧归因: frameMs = 上一帧 upd + draw + 待, 三者谁大就是谁卡的(不再靠事后统计猜)
-				push('[' + fmt(now) + '] ⚡尖帧 ' + Math.round(frameMs) + 'ms @' + shortState(curStateName()) + heapTag
-					+ ' 帧内:upd=' + r1(lastUpdMs) + ' draw=' + r1(lastDrawMs) + ' 待=' + r1(waitFrameMs));
+				pushMdRow('spike', [fmt(now), shortState(curStateName()), '' + Math.round(frameMs),
+					r1(lastUpdMs), r1(lastDrawMs), r1(waitFrameMs), heapTag.length > 0 ? heapTag.substr(2) : '-']);
 				spikeSec++;
 				spikeTotal++;
 				if (Math.round(frameMs) > spikeMaxMs) spikeMaxMs = Math.round(frameMs);
@@ -215,7 +215,6 @@ class PerfProbe
 		if (st != lastStateRef)
 		{
 			if (lastStateRef != null) pushSegSummary(now);
-			if (lastStateRef != null) push('--- 状态: ' + shortState(curStateName()) + ' ---');
 			lastStateRef = st;
 			segLabel = shortState(curStateName());	// 本段标签 = 刚进入的状态(修复段小结 off-by-one)
 		}
@@ -230,6 +229,7 @@ class PerfProbe
 			lastUpdAvg = updAvg;
 			lastDrawAvg = drawAvg;
 			var memLine:String = '';
+			var memCell:String = '-';
 			var usageMB:Float = 0;
 			var allocSplit:String = '';
 			#if cpp
@@ -239,6 +239,7 @@ class PerfProbe
 			var curNow:Float = Math.round(cpp.vm.Gc.memInfo64(cpp.vm.Gc.MEM_INFO_CURRENT) / 104857.6) / 10;
 			var rsvMB:Float = Math.round(cpp.vm.Gc.memInfo64(cpp.vm.Gc.MEM_INFO_RESERVED) / 104857.6) / 10;
 			memLine = ' mem=' + usageMB + '/' + curNow + '/' + rsvMB + 'MB';
+			memCell = usageMB + '/' + curNow + '/' + rsvMB;
 			// 分配速率: (GC回收 + 净增量)/时长 —— 用 CURRENT(含垃圾)才是真实分配量
 			if (lastAllocUsageMB >= 0)
 			{
@@ -271,14 +272,12 @@ class PerfProbe
 			}
 			else if (judgeMissCount > 0) judgeLine = ' 判定miss=' + judgeMissCount;
 
-			push('[' + fmt(now) + '] ' + shortState(curStateName())
-				+ '  fps=' + Math.round(secFrames / sec)
-				+ '  upd=' + r1(updAvg) + 'ms(峰' + r1(updMax) + ')'
-				+ '  draw=' + r1(drawAvg) + 'ms(峰' + r1(drawMax) + ')'
-				+ '  待=' + r1(waitSum / Math.max(1, secFrames)) + 'ms(峰' + r1(waitMax) + ')'
-				+ '  脚本=' + r1(scriptSum / Math.max(1, secFrames)) + 'ms(峰' + r1(scriptMax) + ')'
-				+ '  音符=' + r1(noteSum / Math.max(1, secFrames)) + 'ms(峰' + r1(noteMax) + ')'
-				+ '  GC=' + gcSec + memLine + allocSplit + allocLine() + driftLine() + judgeLine + eventSecLine());
+			var remark:String = StringTools.trim(allocSplit + allocLine() + driftLine() + judgeLine + eventSecLine());
+			pushMdRow('sec', [fmt(now), shortState(curStateName()), '' + Math.round(secFrames / sec),
+				r1(updAvg) + '/' + r1(updMax), r1(drawAvg) + '/' + r1(drawMax),
+				r1(waitSum / Math.max(1, secFrames)) + '/' + r1(waitMax),
+				r1(scriptSum / Math.max(1, secFrames)), r1(noteSum / Math.max(1, secFrames)),
+				'' + gcSec, memCell, remark.length > 0 ? remark : '-']);
 
 			// 段级累加(清零前)
 			segFrames += secFrames;
@@ -314,33 +313,31 @@ class PerfProbe
 		var segSec:Float = (now - segStartMs) / 1000;
 		if (segStartMs <= 0 || segSec < 3) return;	// 段太短(切屏抖动)不输出
 
-		var line:String = (segLabel != null && segLabel.length > 0 ? segLabel : shortState(curStateName())) + ' 段小结: ' + Math.round(segSec) + 's'
-			+ '  fps均=' + Math.round(segFrames / Math.max(1, segSec))
-			+ '  mem峰=' + Math.round(segMemPeak) + 'MB';
+		var segName:String = (segLabel != null && segLabel.length > 0 ? segLabel : shortState(curStateName()));
+		var judgeCell:String = '-';
 		if (segJudgeN > 0)
 		{
 			var avg:Float = segJudgeSum / segJudgeN;
-			line += ' 判定=' + segJudgeN + ' 均差=' + (avg >= 0 ? '+' : '') + Math.round(avg) + 'ms'
-				+ ' miss=' + segJudgeMiss;
+			judgeCell = segJudgeN + ' 均差' + (avg >= 0 ? '+' : '') + Math.round(avg) + 'ms miss=' + segJudgeMiss;
 		}
-		if (gcTotalCnt > 0) line += '  GC=' + gcTotalCnt + '次-' + Math.round(gcTotalMB) + 'MB';
-		if (allocSegSecs > 3) line += '  分配均=' + Math.round(allocSegMB / allocSegSecs) + 'MB/s';
-		if (spikeTotal > 0) line += '  尖帧=' + spikeTotal + '(峰' + spikeMaxMs + 'ms)';
-		if (segFrames > 0) line += '  待均=' + r1(segWaitMs / segFrames) + 'ms 脚本均=' + r1(segScriptMs / segFrames) + 'ms 音符均=' + r1(segNoteMs / segFrames) + 'ms';
-		push('--- ' + line + ' ---');
+		var restCell:String = '-';
+		if (segFrames > 0) restCell = '待均' + r1(segWaitMs / segFrames) + ' 脚本均' + r1(segScriptMs / segFrames) + ' 音符均' + r1(segNoteMs / segFrames);
+		pushMdRow('seg', [segName, Math.round(segSec) + 's', '' + Math.round(segFrames / Math.max(1, segSec)),
+			Math.round(segMemPeak) + 'MB', judgeCell,
+			gcTotalCnt > 0 ? gcTotalCnt + '次-' + Math.round(gcTotalMB) + 'MB' : '-',
+			allocSegSecs > 3 ? Math.round(allocSegMB / allocSegSecs) + 'MB/s' : '-',
+			spikeTotal > 0 ? spikeTotal + '(峰' + spikeMaxMs + 'ms)' : '-', restCell]);
 
 		// D3: 本段事件统计(高频事件不再逐条刷屏, 总量在这里给)
 		if (evtCounts.keys().hasNext())
 		{
-			var ev:String = '';
 			var shown:Int = 0;
 			for (k => v in evtCounts)
 			{
-				ev += k + '=' + v + ' ';
+				pushMdRow('evstat', [segName, k, '' + v]);
 				shown++;
 				if (shown >= 12) break;	// 只列前 12 个名字, 防日志行长失控
 			}
-			push('[事件统计] ' + ev);
 			evtCounts.clear();
 		}
 
@@ -405,15 +402,29 @@ class PerfProbe
 		gcTotalCnt++;
 		gcTotalMB += dropBytes / 1048576;
 		gcFreedAccumMB += dropBytes / 1048576;
-		push('[' + fmt(Timer.stamp() * 1000) + '] GC -' + r1(dropBytes / 1048576)
-			+ 'MB 帧耗时=' + Math.round(frameMs) + 'ms state=' + curStateName());
+		pushMdRow('flow', [fmt(Timer.stamp() * 1000), 'GC',
+			'-' + r1(dropBytes / 1048576) + 'MB 帧耗时=' + Math.round(frameMs) + 'ms state=' + curStateName()]);
 	}
 
 	// ===== 外部日志入口(如触控诊断): 复用缓冲与约2秒落盘节奏 =====
 
 	public static function log(line:String):Void
 	{
-		push(line);
+		// 外部行(如 "[首载] 贴图 xx.png 103ms")拆成 流水表 时间/类别/内容 三列
+		var tag:String = '';
+		var rest:String = line;
+		if (line.length > 2 && line.charCodeAt(0) == '['.code)
+		{
+			var end:Int = line.indexOf(']');
+			if (end > 0)
+			{
+				tag = line.substr(1, end - 1);
+				rest = line.substr(end + 1);
+				if (StringTools.startsWith(rest, ' ')) rest = rest.substr(1);
+			}
+		}
+		if (tag.length > 0) pushMdRow('flow', [fmt(Timer.stamp() * 1000), tag, rest]);
+		else pushMdRow('flow', ['-', '-', line]);
 	}
 
 	// ===== 脚本回调计时: PlayState 在 callOnScripts(onUpdate/onUpdatePost) 前后打点 =====
@@ -446,7 +457,7 @@ class PerfProbe
 		evtCounts.set(name, n);
 		evtSecCounts.set(name, (evtSecCounts.exists(name) ? evtSecCounts.get(name) : 0) + 1);
 		if (n <= EVT_LOG_EACH)
-			push('[事件] ' + name + ' | ' + value1 + ' | ' + value2 + ' @' + Math.round(strumTime) + 'ms');
+			pushMdRow('event', [fmt(Timer.stamp() * 1000), name, value1, value2, Math.round(strumTime) + 'ms']);
 	}
 
 	// 本秒聚合(取用即清空); 无事件返回空串, 不占日志行
@@ -468,7 +479,7 @@ class PerfProbe
 		#if (sys && mobile)
 		var now:Float = Timer.stamp() * 1000;
 		if (loadMarkT0 <= 0) loadMarkT0 = now;
-		push('[进歌] +' + r1(now - loadMarkT0) + 'ms ' + label);
+		pushMdRow('flow', ['+' + r1(now - loadMarkT0) + 'ms', '进歌', label]);
 		#end
 	}
 
@@ -520,6 +531,40 @@ class PerfProbe
 		if (filePath == null) return;
 		buffer.push(line);
 		#end
+	}
+
+	// ===== Markdown 表格输出: 每张表首次写行前先补节标题+表头 =====
+	static var mdTables:Map<String, Bool> = new Map<String, Bool>();
+
+	static function mdHeaderOf(table:String):String
+	{
+		return switch (table)
+		{
+			case 'env': '## 环境\n| 项目 | 值 |\n| --- | --- |';
+			case 'sec': '## 时间线（更新/绘制/等待=均值/峰值ms; 内存=存活/当前/预留MB）\n| 时间 | 状态 | fps | 更新 | 绘制 | 等待 | 脚本 | 音符 | GC | 内存 | 备注 |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |';
+			case 'spike': '## 尖帧（>40ms, 单位ms）\n| 时间 | 状态 | 耗时 | 更新 | 绘制 | 等待 | 堆增量 |\n| --- | --- | --- | --- | --- | --- | --- |';
+			case 'seg': '## 段小结\n| 段 | 时长 | fps均 | 内存峰 | 判定 | GC | 分配 | 尖帧 | 其他 |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |';
+			case 'evstat': '## 事件统计\n| 段 | 名称 | 次数 |\n| --- | --- | --- |';
+			case 'event': '## 谱面事件\n| 时间 | 名称 | 值1 | 值2 | 谱面时间 |\n| --- | --- | --- | --- | --- |';
+			case 'flow': '## 流水（加载/GC/音画等）\n| 时间 | 类别 | 内容 |\n| --- | --- | --- |';
+			case 'mem': '## 内存分解\n| 时间 | 堆内贴图 | GPU化 | ASTC | 跟踪图/音 | 音频 | 曲/rss | 堆外 | 大图Top | 显存Top | 常驻 |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |';
+			default: null;
+		}
+	}
+
+	static function pushMdRow(table:String, cells:Array<String>):Void
+	{
+		if (!mdTables.exists(table))
+		{
+			var h:String = mdHeaderOf(table);
+			if (h == null) return;
+			mdTables.set(table, true);
+			push(h);
+		}
+		var line:String = '';
+		for (c in cells)
+			line += '| ' + StringTools.replace(c == null ? '-' : c, '|', '/') + ' ';
+		push(line + '|');
 	}
 
 	static function flush():Void
@@ -673,25 +718,27 @@ class PerfProbe
 			}
 		}
 		var outsideMB:Float = rssMB - cpp.vm.Gc.memInfo64(cpp.vm.Gc.MEM_INFO_RESERVED) / 1048576.0;
-		push('[' + fmt(nowMs) + '] 内存分解 堆内贴图=' + texCnt + '张/' + Math.round(texMB)
-			+ 'MB GPU化=' + gpuCnt + '张/~' + Math.round(gpuMB) + 'MB ASTC=' + astcCnt
-			+ ' 跟踪图=' + Lambda.count(Paths.currentTrackedAssets)
-			+ ' 跟踪音=' + Lambda.count(Paths.currentTrackedSounds)
-			+ ' 音频=' + audioCnt + '轨/~' + Math.round(audioMB) + 'MB'
-			+ ' 曲=' + (states.PlayState.SONG != null ? states.PlayState.SONG.song : '-')
-			+ ' rss=' + Math.round(rssMB) + 'MB'
-			+ ' 堆外=' + Math.round(outsideMB) + 'MB(显存≈' + Math.round(gpuMB) + ' 音≈' + Math.round(audioMB)
-			+ ' 其他≈' + Math.round(outsideMB - gpuMB - audioMB) + ')'
-			+ ' 大图:' + (bigLine.length > 0 ? bigLine : ' 无')
-			+ ' 显存大图:' + (gpuLine.length > 0 ? gpuLine : ' 无'));
+		var residentCell:String = '-';
 		var ps:states.PlayState = states.PlayState.instance;
 		if (ps != null)
 		{
 			@:privateAccess
-			push('    常驻 音符=' + ps.notes.members.length + ' 未生成=' + ps.unspawnNotes.length
+			residentCell = '音符=' + ps.notes.members.length + ' 未生成=' + ps.unspawnNotes.length
 				+ ' 事件=' + ps.eventNotes.length
-				+ ' 角色=' + (ps.boyfriend != null ? ps.boyfriend.curCharacter : '-') + '/' + (ps.dad != null ? ps.dad.curCharacter : '-'));
+				+ ' 角色=' + (ps.boyfriend != null ? ps.boyfriend.curCharacter : '-') + '/' + (ps.dad != null ? ps.dad.curCharacter : '-');
 		}
+		pushMdRow('mem', [fmt(nowMs),
+			texCnt + '张/' + Math.round(texMB) + 'MB',
+			gpuCnt + '张/~' + Math.round(gpuMB) + 'MB', '' + astcCnt,
+			Lambda.count(Paths.currentTrackedAssets) + '/' + Lambda.count(Paths.currentTrackedSounds),
+			audioCnt + '轨/~' + Math.round(audioMB) + 'MB',
+			(states.PlayState.SONG != null ? states.PlayState.SONG.song : '-')
+				+ ' rss=' + Math.round(rssMB) + 'MB',
+			Math.round(outsideMB) + 'MB(显存≈' + Math.round(gpuMB) + ' 音≈' + Math.round(audioMB)
+				+ ' 其他≈' + Math.round(outsideMB - gpuMB - audioMB) + ')',
+			bigLine.length > 0 ? StringTools.trim(bigLine) : '-',
+			gpuLine.length > 0 ? StringTools.trim(gpuLine) : '-',
+			residentCell]);
 		#end
 	}
 

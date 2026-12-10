@@ -17,6 +17,7 @@ import mobile.backend.utils.TouchMenuUtil;
 
 import ui.md3.MD3Rounded;
 import ui.md3.MD3Theme;
+import ui.md3.FrostPanel;
 
 import flixel.input.touch.FlxTouch;
 import flixel.math.FlxMath;
@@ -147,12 +148,12 @@ class FreeplayState extends MusicBeatState
 		shade.updateHitbox();
 		shade.screenCenter();
 		shade.scrollFactor.set();
-		shade.alpha = 0.65;
+		shade.alpha = FrostPanel.shadeAlpha(0.65);
 		add(shade);
 
 		// 左上角返回按钮(‹): 试听中=停止试听, 否则回主菜单
 		backBtn = new FlxSprite(36, 18);
-		backBtn.pixels = MD3Rounded.createBitmap(44, 44, 22);
+		backBtn.pixels = FrostPanel.skin(44, 44, 22);
 		backBtn.color = MD3Theme.surfaceContainerHigh;
 		add(backBtn);
 		backIcon = new FlxSprite(backBtn.x + 8, backBtn.y + 8);
@@ -166,9 +167,9 @@ class FreeplayState extends MusicBeatState
 			var cy:Float = listY + i * (rowH + rowGap);
 
 			var card:FlxSprite = new FlxSprite(listX, cy);
-			card.pixels = MD3Rounded.createBitmap(764, rowH, 12);
+			card.pixels = FrostPanel.skin(764, rowH, 12);
 			card.color = MD3Theme.surfaceContainer;
-			card.alpha = 0.85;
+			card.alpha = FrostPanel.cardAlpha(0.85);
 			card.visible = card.active = false;
 			add(card);
 			cards.push(card);
@@ -198,9 +199,9 @@ class FreeplayState extends MusicBeatState
 
 		// ===== 右侧详情面板 =====
 		panelCard = new FlxSprite(panelX, panelY);
-		panelCard.pixels = MD3Rounded.createBitmap(panelW, 584, 22);
+		panelCard.pixels = FrostPanel.skin(panelW, 584, 22);
 		panelCard.color = MD3Theme.surfaceContainer;
-		panelCard.alpha = 0.9;
+		panelCard.alpha = FrostPanel.cardAlpha(0.9);
 		add(panelCard);
 
 		iconBig = new HealthIcon(songs[curSelected].songCharacter);
@@ -219,7 +220,7 @@ class FreeplayState extends MusicBeatState
 
 		// 难度分段: ◀ 名称 ▶
 		diffLBtn = new FlxSprite(panelX + 48, panelY + 180);
-		diffLBtn.pixels = MD3Rounded.createBitmap(44, 44, 12);
+		diffLBtn.pixels = FrostPanel.skin(44, 44, 12);
 		diffLBtn.color = MD3Theme.primaryContainer;
 		add(diffLBtn);
 		var diffLText:FlxText = new FlxText(0, 0, 0, '<', 22);
@@ -229,7 +230,7 @@ class FreeplayState extends MusicBeatState
 		panelExtras.push(diffLText);
 
 		diffRBtn = new FlxSprite(panelX + panelW - 92, panelY + 180);
-		diffRBtn.pixels = MD3Rounded.createBitmap(44, 44, 12);
+		diffRBtn.pixels = FrostPanel.skin(44, 44, 12);
 		diffRBtn.color = MD3Theme.primaryContainer;
 		add(diffRBtn);
 		var diffRText:FlxText = new FlxText(0, 0, 0, '>', 22);
@@ -257,7 +258,7 @@ class FreeplayState extends MusicBeatState
 
 		// 试听 / 清分
 		listenBtn = new FlxSprite(panelX + 16, panelY + 344);
-		listenBtn.pixels = MD3Rounded.createBitmap((panelW - 48) / 2, 44, 12);
+		listenBtn.pixels = FrostPanel.skin((panelW - 48) / 2, 44, 12);
 		listenBtn.color = MD3Theme.surfaceContainerHigh;
 		add(listenBtn);
 		listenText = new FlxText(0, 0, 0, '试听', 18);
@@ -267,7 +268,7 @@ class FreeplayState extends MusicBeatState
 		panelExtras.push(listenText);
 
 		resetBtn = new FlxSprite(panelX + 32 + (panelW - 48) / 2, panelY + 344);
-		resetBtn.pixels = MD3Rounded.createBitmap((panelW - 48) / 2, 44, 12);
+		resetBtn.pixels = FrostPanel.skin((panelW - 48) / 2, 44, 12);
 		resetBtn.color = MD3Theme.surfaceContainerHigh;
 		add(resetBtn);
 		var resetText:FlxText = new FlxText(0, 0, 0, '清分数', 18);
@@ -301,7 +302,7 @@ class FreeplayState extends MusicBeatState
 
 		// ⚙ 玩法调整(左下角按钮: 流速/回血量/Botplay/练习模式等)
 		changersBtn = new FlxSprite(36, FlxG.height - 70);
-		changersBtn.pixels = MD3Rounded.createBitmap(190, 44, 12);
+		changersBtn.pixels = FrostPanel.skin(190, 44, 12);
 		changersBtn.color = MD3Theme.surfaceContainerHigh;
 		add(changersBtn);
 		changersIcon = new FlxSprite(changersBtn.x + 12, changersBtn.y + 8);
@@ -592,7 +593,7 @@ class FreeplayState extends MusicBeatState
 		{
 			var sel:Bool = (i == curSelected);
 			cards[i].color = sel ? MD3Theme.primaryContainer : MD3Theme.surfaceContainer;
-			cards[i].alpha = sel ? 1 : 0.85;
+			cards[i].alpha = sel ? 1.0 : FrostPanel.cardAlpha(0.85);
 			nameTexts[i].color = sel ? MD3Theme.onSurface : MD3Theme.onSurfaceVariant;
 			icons[i].alpha = sel ? 1 : 0.6;
 		}

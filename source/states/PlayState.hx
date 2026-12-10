@@ -636,7 +636,7 @@ class PlayState extends MusicBeatState
 		scoreTxt.scrollFactor.set();
 		scoreTxt.screenCenter(X);
 		scoreTxt.borderSize = 1.25;
-		scoreTxt.visible = true;	// P6: 分数/失误数常显 —— hideHud 不再隐藏它(用户要求)
+		scoreTxt.visible = !ClientPrefs.data.hideHud;	// hideHud: 分数/失误/准确度栏一并隐藏, 只留箭头
 		updateScore(false);
 		uiGroup.add(scoreTxt);
 
@@ -4191,7 +4191,7 @@ class PlayState extends MusicBeatState
 			#if mobile
 			var __luMs:Float = haxe.Timer.stamp() * 1000 - __luT0;
 			if (__luMs >= 20)	// M3: 点名"哪个脚本的哪个回调"吃了这一帧(≥20ms 才记)
-				backend.PerfProbe.log('[' + Math.round(__luMs) + 'ms 脚本] ' + script.scriptName + ' :: ' + funcToCall);
+				backend.PerfProbe.log('脚本 ' + Math.round(__luMs) + 'ms ' + script.scriptName + ' :: ' + funcToCall);
 			#end
 			if((myValue == LuaUtils.Function_StopLua || myValue == LuaUtils.Function_StopAll) && !excludeValues.contains(myValue) && !ignoreStops)
 			{

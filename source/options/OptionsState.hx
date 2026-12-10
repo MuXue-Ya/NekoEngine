@@ -11,6 +11,7 @@ import states.LoadingState;
 import states.PlayState;
 import states.MainMenuState;
 import ui.md3.MD3Switch;
+import ui.md3.FrostPanel;
 import ui.md3.MD3Slider;
 import ui.md3.MD3Theme;
 import ui.md3.MD3Rounded;
@@ -113,8 +114,9 @@ class OptionsState extends MusicBeatState
 
 		// 左面板(分区)
 		leftCard = new FlxSprite(leftX, panelY);
-		leftCard.pixels = MD3Rounded.createBitmap(leftW, panelH, 22);
+		leftCard.pixels = FrostPanel.skin(leftW, panelH, 22);
 		leftCard.color = MD3Theme.surfaceContainer;
+		leftCard.alpha = FrostPanel.cardAlpha(1.0);
 		add(leftCard);
 		var leftTitle = new FlxText(leftX + 24, panelY + 16, 0, "设 置", 24);
 		leftTitle.setFormat(Paths.font("vcr.ttf"), 24, MD3Theme.onSurface, flixel.text.FlxTextAlign.LEFT);
@@ -132,8 +134,9 @@ class OptionsState extends MusicBeatState
 
 		// 右面板(选项)
 		rightCard = new FlxSprite(rightX, panelY);
-		rightCard.pixels = MD3Rounded.createBitmap(FlxG.width - rightX - 36, panelH, 22);
+		rightCard.pixels = FrostPanel.skin(FlxG.width - rightX - 36, panelH, 22);
 		rightCard.color = MD3Theme.surfaceContainer;
+		rightCard.alpha = FrostPanel.cardAlpha(1.0);
 		add(rightCard);
 
 		rightTitle = new FlxText(rightX + 28, panelY + 16, 0, inlineCats[0], 24);
@@ -157,7 +160,7 @@ class OptionsState extends MusicBeatState
 
 		// 右上角自绘返回按钮(不用虚拟按键)
 		backBtn = new FlxSprite(FlxG.width - 36 - 48, 18);
-		backBtn.pixels = MD3Rounded.createBitmap(48, 48, 24);
+		backBtn.pixels = FrostPanel.skin(48, 48, 24);
 		backBtn.color = MD3Theme.surfaceContainerHigh;
 		add(backBtn);
 		backIcon = new FlxSprite(backBtn.x, backBtn.y);
@@ -168,7 +171,7 @@ class OptionsState extends MusicBeatState
 		// 重置按钮(返回键左侧): 选中任意一行后点它 = 该行恢复默认值
 		// 间距72: 两个按钮±8的触控外扩区不能重叠, 否则可能同时触发重置和返回
 		resetBtn = new FlxSprite(FlxG.width - 36 - 48 - 72, 18);
-		resetBtn.pixels = MD3Rounded.createBitmap(48, 48, 24);
+		resetBtn.pixels = FrostPanel.skin(48, 48, 24);
 		resetBtn.color = MD3Theme.surfaceContainerHigh;
 		add(resetBtn);
 		resetIcon = new FlxSprite(resetBtn.x, resetBtn.y);
@@ -340,6 +343,10 @@ class OptionsState extends MusicBeatState
 		var option:Option = new Option('着色器', "关闭后禁用着色器。\n用于部分视觉效果，弱机开启较耗性能。", 'shaders', 'bool');
 		addOption(option);
 
+		var option:Option = new Option('毛玻璃界面', "菜单与暂停界面使用半透明磨砂卡片，\n关闭后退回实色卡片（更省电）。", 'frostUI', 'bool');
+		option.onChange = onChangeFrostUI;
+		addOption(option);
+
 		var option:Option = new Option('GPU 缓存', "开启后用GPU缓存纹理，降低内存占用。\n显卡不行的话别开。", 'cacheOnGPU', 'bool');
 		addOption(option);
 
@@ -376,6 +383,12 @@ class OptionsState extends MusicBeatState
 	{
 		FlxG.drawFramerate = ClientPrefs.data.framerate;
 		FlxG.updateFramerate = ClientPrefs.data.framerate;
+	}
+
+	// 毛玻璃开关切换后重铺当前界面所有卡片贴图(整state重建最省事且无残留)
+	function onChangeFrostUI()
+	{
+		MusicBeatState.switchState(new OptionsState());
 	}
 
 	function onChangeFrameCompensation()
@@ -460,7 +473,7 @@ class OptionsState extends MusicBeatState
 			grpOptions.add(optionText);
 
 			var card:FlxSprite = new FlxSprite(rightX + 24, 0);
-			card.pixels = MD3Rounded.createBitmap(FlxG.width - rightX - 36 - 48, 48, 14);
+			card.pixels = FrostPanel.skin(FlxG.width - rightX - 36 - 48, 48, 14);
 			card.color = MD3Theme.surfaceContainerHigh;
 			grpCards.add(card);
 			optionCards.push(card);
@@ -655,7 +668,7 @@ class OptionsState extends MusicBeatState
 				optionCards[i].y = row.y - 9;
 				optionCards[i].visible = row.visible;
 				optionCards[i].color = (i == curSelected) ? MD3Theme.primaryContainer : MD3Theme.surfaceContainerHigh;
-				optionCards[i].alpha = (i == curSelected) ? 1 : 0.65;
+				optionCards[i].alpha = (i == curSelected) ? 1.0 : FrostPanel.cardAlpha(0.65);
 			}
 		}
 		// 自绘控件跟随行 + 值同步
