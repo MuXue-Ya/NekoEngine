@@ -33,11 +33,11 @@ class FreeplayState extends MusicBeatState
 	// UI布局常量
 	var listX:Float = 36;
 	var rowW:Float = 764;
-	var rowH:Float = 64;
+	var rowH:Float = 58;
 	var rowGap:Float = 10;
 	var listY:Float = 232;	// 选中卡片的纵向位置(过高压回按钮)
-	var listTop:Float = 94;	// 列表可视区上边界(别盖住标题)
-	var listBottom:Float = 642;	// 列表可视区下边界(别盖住玩法调整按钮)
+	var listTop:Float = 92;	// 列表可视区上边界(别盖住标题)
+	var listBottom:Float = 644;	// 列表可视区下边界(别盖住玩法调整按钮)
 	var _drawDistance:Int = 4;
 
 	private static var curSelected:Int = 0;
@@ -223,22 +223,22 @@ class FreeplayState extends MusicBeatState
 			cards.push(card);
 
 			// 歌曲主题色小竖条(周配色), 让列表一眼能区分不同周
-			var bar:FlxSprite = new FlxSprite(listX + 16, cy + (rowH - 30) / 2);
-			bar.pixels = MD3Rounded.createBitmap(4, 30, 2);
+			var bar:FlxSprite = new FlxSprite(listX + 16, cy + (rowH - 28) / 2);
+			bar.pixels = MD3Rounded.createBitmap(4, 28, 2);
 			bar.color = songs[i].color;
 			bar.alpha = 0;
 			bar.visible = false;
 			add(bar);
 			rowBar.push(bar);
 
-			var nameT:FlxText = new FlxText(listX + 34, cy + 17, 0, songs[i].songName, 20);
+			var nameT:FlxText = new FlxText(listX + 34, cy + 15, 0, songs[i].songName, 20);
 			nameT.setFormat(Paths.font('vcr.ttf'), 20, MD3Theme.onSurface);
 			nameT.scale.set(Math.min(1, 520 / Math.max(1, nameT.width)), 1);	// 超宽歌名压缩(原版行为)
 			nameT.visible = nameT.active = false;
 			add(nameT);
 			nameTexts.push(nameT);
 
-			var bestT:FlxText = new FlxText(listX + rowW - 174, cy + 23, 150, '', 14);
+			var bestT:FlxText = new FlxText(listX + rowW - 174, cy + 21, 150, '', 14);
 			bestT.setFormat(Paths.font('vcr.ttf'), 14, MD3Theme.onSurfaceVariant, RIGHT);
 			bestT.visible = bestT.active = false;
 			add(bestT);
@@ -738,7 +738,8 @@ class FreeplayState extends MusicBeatState
 		{
 			var cy:Float = listY + (i - lerpSelected) * (rowH + rowGap);
 			// 列表可视区裁剪: 滚出上下边界的行直接隐藏, 不会盖住标题和左下按钮
-			var inView:Bool = (cy + rowH > listTop && cy < listBottom);
+			// 完整落在可视区内才显示, 半截的卡片会压到标题或左下按钮
+			var inView:Bool = (cy >= listTop && cy + rowH <= listBottom);
 			setRowVisible(i, inView);
 			if (!inView)
 			{
@@ -746,9 +747,9 @@ class FreeplayState extends MusicBeatState
 				continue;
 			}
 			cards[i].y = cy;
-			nameTexts[i].y = cy + 17;
-			bestTexts[i].y = cy + 23;
-			if (rowBar[i] != null) rowBar[i].y = cy + (rowH - 30) / 2;
+			nameTexts[i].y = cy + 15;
+			bestTexts[i].y = cy + 21;
+			if (rowBar[i] != null) rowBar[i].y = cy + (rowH - 28) / 2;
 			_lastVisibles.push(i);
 
 			// 出现动画
