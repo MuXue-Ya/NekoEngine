@@ -173,7 +173,7 @@ class PauseSubState extends MusicBeatSubstate
 		add(rightCap);
 		buildInfoPanel();
 
-		hintText = MD3Page.hint(this, '↑↓ 选择 · A 确认 · B 继续/返回', FlxG.height - 44);
+		hintText = MD3Page.hint(this, '点行选中 · 再点确认 · 右上继续 · 返回键退出', FlxG.height - 44);
 
 		// 谱面加载失败浮层(原版语义, 加在面板之上)
 		missingTextBG = new FlxSprite().makeGraphic(1, 1, FlxColor.BLACK);
@@ -190,12 +190,6 @@ class PauseSubState extends MusicBeatSubstate
 		add(missingText);
 
 		goMainList();
-
-		#if mobile
-		addVirtualPad(PlayState.chartingMode ? 'LEFT_FULL' : 'UP_DOWN', 'A_B');
-		// 手柄直接挂 pageCam(恒等), 不再新建临时相机(省一张全屏画布, 且子状态销毁无需清理)
-		if (virtualPad != null) virtualPad.cameras = [pageCam];
-		#end
 
 		// 关键: 本子状态所有成员显式挂到恒等相机(默认会落在 camGame 上跟随相机偏移)
 		applyCamAll();
