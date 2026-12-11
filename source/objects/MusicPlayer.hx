@@ -5,12 +5,16 @@ import flixel.ui.FlxBar;
 import flixel.util.FlxStringUtil;
 
 import states.FreeplayState;
+import ui.md3.FrostPanel;
+import ui.md3.MD3Theme;
 
 /**
- * Music player used for Freeplay
+ * 选曲页试听播放器 (MD3 卡片, 与设置页同一套版式):
+ *   居中毛玻璃卡片: 标题 / 曲名 / 进度条 / 时间 / 倍速 / 操作提示
+ * 逻辑(播放/暂停/快进/倍速/复位)与原版一致。
  */
 @:access(states.FreeplayState)
-class MusicPlayer extends FlxGroup 
+class MusicPlayer extends FlxGroup
 {
 	public var instance:FreeplayState;
 
@@ -20,18 +24,24 @@ class MusicPlayer extends FlxGroup
 	public var playingMusic:Bool = false;
 	public var curTime:Float;
 
-	var songBG:FlxSprite;
+	var card:FlxSprite;
+	var captionText:FlxText;
 	var songTxt:FlxText;
 	var timeTxt:FlxText;
 	var progressBar:FlxBar;
-	var playbackBG:FlxSprite;
-	var playbackSymbols:Array<FlxText> = [];
 	var playbackTxt:FlxText;
+	var hintTxt:FlxText;
 
 	var wasPlaying:Bool;
 
 	var holdPitchTime:Float = 0;
 	var playbackRate(default, set):Float = 1;
+
+	// 卡片布局(居中)
+	static inline var CARD_W:Float = 640;
+	static inline var CARD_H:Float = 320;
+	var cardX:Float;
+	var cardY:Float;
 
 	public function new(instance:FreeplayState)
 	{
@@ -39,45 +49,53 @@ class MusicPlayer extends FlxGroup
 
 		this.instance = instance;
 
-		var xPos:Float = FlxG.width * 0.7;
+		cardX = (FlxG.width - CARD_W) / 2;
+		cardY = (FlxG.height - CARD_H) / 2;
 
-		songBG = new FlxSprite(xPos - 6, 0).makeGraphic(1, 100, 0xFF000000);
-		songBG.alpha = 0.6;
-		add(songBG);
+		card = new FlxSprite(cardX, cardY);
+		card.pixels = FrostPanel.skin(CARD_W, CARD_H, 24);
+		card.color = MD3Theme.surfaceContainer;
+		card.alpha = FrostPanel.cardAlpha(1.0);
+		add(card);
 
-		playbackBG = new FlxSprite(xPos - 6, 0).makeGraphic(1, 100, 0xFF000000);
-		playbackBG.alpha = 0.6;
-		add(playbackBG);
+		captionText = new FlxText(cardX + 28, cardY + 20, 0, '试听', 14);
+		captionText.setFormat(Paths.font('vcr.ttf'), 14, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.LEFT);
+		add(captionText);
 
-		songTxt = new FlxText(FlxG.width * 0.7, 5, 0, "", 32);
-		songTxt.setFormat(Paths.font("vcr.ttf"), 32, FlxColor.WHITE, RIGHT);
+		songTxt = new FlxText(cardX + 28, cardY + 48, CARD_W - 56, "", 26);
+		songTxt.setFormat(Paths.font('vcr.ttf'), 26, MD3Theme.onSurface, flixel.text.FlxTextAlign.CENTER);
 		add(songTxt);
 
-		timeTxt = new FlxText(xPos, songTxt.y + 60, 0, "", 32);
-		timeTxt.setFormat(Paths.font("vcr.ttf"), 32, FlxColor.WHITE, RIGHT);
-		add(timeTxt);
-
-		for (i in 0...2)
-		{
-			var text:FlxText = new FlxText();
-			text.setFormat(Paths.font('vcr.ttf'), 32, FlxColor.WHITE, CENTER);
-			text.text = '^';
-			if (i == 1)
-				text.flipY = true;
-			text.visible = false;
-			playbackSymbols.push(text);
-			add(text);
-		}
-
-		progressBar = new FlxBar(timeTxt.x, timeTxt.y + timeTxt.height, LEFT_TO_RIGHT, Std.int(timeTxt.width), 8, null, "", 0, Math.POSITIVE_INFINITY);
-		progressBar.createFilledBar(FlxColor.WHITE, FlxColor.BLACK);
-		add(progressBar);
-
-		playbackTxt = new FlxText(FlxG.width * 0.6, 20, 0, "", 32);
-		playbackTxt.setFormat(Paths.font("vcr.ttf"), 32, FlxColor.WHITE);
+		playbackTxt = new FlxText(cardX + 28, cardY + 96, CARD_W - 56, '1.00x', 18);
+		playbackTxt.setFormat(Paths.font('vcr.ttf'), 18, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.CENTER);
 		add(playbackTxt);
 
-		switchPlayMusic();
+		// 进度条: 圆角轨道 + 主色填充
+		progressBar = new FlxBar(cardX + 28, cardY + 150, LEFT_TO_RIGHT, Std.int(CARD_W - 56), 10, null, "", 0, Math.POSITIVE_INFINITY);
+		progressBar.createFilledBar(MD3Theme.primary, MD3Theme.surfaceContainerHigh, false);
+		add(progressBar);
+
+		timeTxt = new FlxText(cardX + 28, cardY + 172, CARD_W - 56, "", 16);
+		timeTxt.setFormat(Paths.font('vcr.ttf'), 16, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.CENTER);
+		add(timeTxt);
+
+		hintTxt = new FlxText(cardX + 28, cardY + 240, CARD_W - 56, '← → 快进/后退　·　↑ ↓ 倍速　·　R 复位　·　再点试听退出', 14);
+		hintTxt.setFormat(Paths.font('vcr.ttf'), 14, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.CENTER);
+		hintTxt.alpha = 0.8;
+		add(hintTxt);
+
+		applyVisible(false);
+	}
+
+	function applyVisible(v:Bool):Void
+	{
+		card.visible = v;
+		captionText.visible = v;
+		songTxt.visible = v;
+		timeTxt.visible = v;
+		progressBar.visible = v;
+		playbackTxt.visible = v;
+		hintTxt.visible = v;
 	}
 
 	override function update(elapsed:Float)
@@ -89,10 +107,11 @@ class MusicPlayer extends FlxGroup
 			return;
 		}
 
-		if (paused && !wasPlaying)
-			songTxt.text = 'PLAYING: ' + instance.songs[FreeplayState.curSelected].songName + ' (PAUSED)';
+		var songName:String = instance.songs[FreeplayState.curSelected].songName;
+		if (paused)
+			songTxt.text = songName + '（已暂停）';
 		else
-			songTxt.text = 'PLAYING: ' + instance.songs[FreeplayState.curSelected].songName;
+			songTxt.text = songName;
 
 		positionSong();
 
@@ -130,7 +149,7 @@ class MusicPlayer extends FlxGroup
 			if (FreeplayState.vocals != null)
 				FreeplayState.vocals.time = curTime;
 		}
-	
+
 		updateTimeTxt();
 
 		if(instance.controls.UI_LEFT || instance.controls.UI_RIGHT)
@@ -198,7 +217,7 @@ class MusicPlayer extends FlxGroup
 			}
 		}
 		updatePlaybackTxt();
-	
+
 		if (instance.controls.RESET)
 		{
 			playbackRate = 1;
@@ -212,7 +231,7 @@ class MusicPlayer extends FlxGroup
 		}
 	}
 
-	public function pauseOrResume(resume:Bool = false) 
+	public function pauseOrResume(resume:Bool = false)
 	{
 		if (resume)
 		{
@@ -221,7 +240,7 @@ class MusicPlayer extends FlxGroup
 			if (FreeplayState.vocals != null)
 				FreeplayState.vocals.resume();
 		}
-		else 
+		else
 		{
 			FlxG.sound.music.pause();
 
@@ -237,11 +256,8 @@ class MusicPlayer extends FlxGroup
 		active = visible = playingMusic;
 
 		instance.setDetailPanelVisible(!playingMusic); //Hide Freeplay detail panel if playingMusic is true
-		songTxt.visible = timeTxt.visible = songBG.visible = playbackTxt.visible = playbackBG.visible = progressBar.visible = playingMusic; //Show Music Player texts and boxes if playingMusic is true
+		applyVisible(playingMusic);
 
-		for (i in playbackSymbols)
-			i.visible = playingMusic;
-		
 		holdPitchTime = 0;
 		instance.holdTime = 0;
 		playbackRate = 1;
@@ -250,7 +266,7 @@ class MusicPlayer extends FlxGroup
 		if (playingMusic)
 		{
 			positionSong();
-			
+
 			progressBar.setRange(0, FlxG.sound.music.length);
 			progressBar.setParent(FlxG.sound.music, "time");
 			progressBar.numDivisions = 1600;
@@ -281,78 +297,39 @@ class MusicPlayer extends FlxGroup
 
 			text = playbackRate;
 		}
-		playbackTxt.text = text + 'x';
+		playbackTxt.text = '倍速 ' + text + 'x';
 	}
 
-	function positionSong() 
+	// 固定布局: 卡片已居中, 这里只做每帧的轻量同步(时间/进度由控件自己跟)
+	function positionSong()
 	{
-		var length:Int = instance.songs[FreeplayState.curSelected].songName.length;
-		var shortName:Bool = length < 5; // Fix for song names like Ugh, Guns
-		songTxt.x = FlxG.width - songTxt.width - 6;
-		if (shortName)
-			songTxt.x -= 10 * length - length;
-		songBG.scale.x = FlxG.width - songTxt.x + 12;
-		if (shortName) 
-			songBG.scale.x += 6 * length;
-		songBG.x = FlxG.width - (songBG.scale.x / 2);
-		timeTxt.x = Std.int(songBG.x + (songBG.width / 2));
-		timeTxt.x -= timeTxt.width / 2;
-		if (shortName)
-			timeTxt.x -= length - 5;
-
-		playbackBG.scale.x = playbackTxt.width + 30;
-		playbackBG.x = songBG.x - (songBG.scale.x / 2);
-		playbackBG.x -= playbackBG.scale.x;
-
-		playbackTxt.x = playbackBG.x - playbackTxt.width / 2;
-		playbackTxt.y = playbackTxt.height;
-
-		progressBar.setGraphicSize(Std.int(songTxt.width), 5);
-		progressBar.y = songTxt.y + songTxt.height + 10;
-		progressBar.x = songTxt.x + songTxt.width / 2 - 15;
-		if (shortName)
-		{
-			progressBar.scale.x += length / 2;
-			progressBar.x -= length - 10;
-		}
-
-		for (i in 0...2)
-		{
-			var text = playbackSymbols[i];
-			text.x = playbackTxt.x + playbackTxt.width / 2 - 10;
-			text.y = playbackTxt.y;
-
-			if (i == 0)
-				text.y -= playbackTxt.height;
-			else
-				text.y += playbackTxt.height;
-		}
+		// 文字全部居中于卡片内, 不再随歌名长度漂移
 	}
 
 	function updateTimeTxt()
 	{
 		var text = FlxStringUtil.formatTime(FlxG.sound.music.time / 1000, false) + ' / ' + FlxStringUtil.formatTime(FlxG.sound.music.length / 1000, false);
-		timeTxt.text = '< ' + text + ' >';
+		timeTxt.text = text;
 	}
 
-	function setPlaybackRate() 
+	function setPlaybackRate()
 	{
 		FlxG.sound.music.pitch = playbackRate;
 		if (FreeplayState.vocals != null)
 			FreeplayState.vocals.pitch = playbackRate;
 	}
 
-	function get_playing():Bool 
+	function get_playing():Bool
 	{
 		return FlxG.sound.music.playing;
 	}
 
-	function get_paused():Bool 
+	function get_paused():Bool
 	{
 		@:privateAccess return FlxG.sound.music._paused;
 	}
 
-	function set_playbackRate(value:Float):Float 
+	function set_playbackRate(value:Float):Float
 	{
 		var value = FlxMath.roundDecimal(value, 2);
 		if (value > 3)
