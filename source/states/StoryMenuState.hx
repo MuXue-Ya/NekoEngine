@@ -13,6 +13,7 @@ import ui.md3.MD3Page;
 import ui.md3.MD3Rounded;
 import ui.md3.MD3Theme;
 import ui.md3.FrostPanel;
+import mobile.backend.utils.TouchMenuUtil;
 
 /**
  * 故事模式 (MD3, 版式照搬选曲页):
@@ -69,6 +70,7 @@ class StoryMenuState extends MusicBeatState
 	var changersText:FlxText;
 
 	var rowCards:Array<FlxSprite> = [];
+	var rowTags:Array<FlxText> = [];
 	var rowLabels:Array<FlxText> = [];
 	var rowLocks:Array<FlxText> = [];
 
@@ -212,12 +214,19 @@ class StoryMenuState extends MusicBeatState
 				add(card);
 				rowCards.push(card);
 
-				var label:FlxText = new FlxText(listX + 20, cy + 17, rowW - 260, (weekFile.storyName != null ? weekFile.storyName : WeekData.weeksList[i]), 20);
+				// WEEK 序号(手机上一眼看得出第几周)
+				var tag:FlxText = new FlxText(listX + 20, cy + 20, 84, 'WEEK ' + (num + 1), 14);
+				tag.setFormat(Paths.font('vcr.ttf'), 14, MD3Theme.primary, flixel.text.FlxTextAlign.LEFT);
+				tag.alpha = 0;
+				add(tag);
+				rowTags.push(tag);
+
+				var label:FlxText = new FlxText(listX + 108, cy + 17, rowW - 300, (weekFile.storyName != null ? weekFile.storyName : WeekData.weeksList[i]), 20);
 				label.setFormat(Paths.font('vcr.ttf'), 20, MD3Theme.onSurface);
 				label.alpha = 0;
 				add(label);
 				// 超长周目名横向压缩(照选曲页做法), 避免文字溢出卡片
-				label.scale.set(Math.min(1, (rowW - 260) / Math.max(1, label.width)), 1);
+				label.scale.set(Math.min(1, (rowW - 300) / Math.max(1, label.width)), 1);
 				rowLabels.push(label);
 
 				var lk:FlxText = new FlxText(listX + rowW - 104, cy + 20, 88, '', 14);
@@ -320,6 +329,8 @@ class StoryMenuState extends MusicBeatState
 				selectWeek();
 
 			#if mobile
+			// 上下滑动换周目(同选曲页手势), 点按=选中/再点=开始
+			TouchMenuUtil.update(rowCards, curWeek, touchChangeWeek, touchSelectWeek, touchAcceptWeek);
 			handleTouch();
 			#end
 		}
@@ -358,6 +369,7 @@ class StoryMenuState extends MusicBeatState
 			var slot:Int = i - scrollOffset;
 			var vis:Bool = slot >= 0 && slot < VISIBLE_ROWS;
 			card.visible = vis;
+			rowTags[i].visible = vis;
 			rowLabels[i].visible = vis;
 			rowLocks[i].visible = vis;
 			if (!vis) continue;
@@ -365,6 +377,7 @@ class StoryMenuState extends MusicBeatState
 			var k:Float = rowK[i];
 			var targetY:Float = listTop + slot * (rowH + rowGap);
 			card.y = FlxMath.lerp(targetY, card.y, Math.exp(-elapsed * 16));
+			rowTags[i].y = card.y + 20;
 			rowLabels[i].y = card.y + 17;
 			rowLocks[i].y = card.y + 20;
 			var slide:Float = (1 - k) * 24;
@@ -373,15 +386,41 @@ class StoryMenuState extends MusicBeatState
 			card.color = sel ? MD3Theme.primaryContainer : MD3Theme.surfaceContainerHigh;
 			card.alpha = (sel ? 1.0 : FrostPanel.cardAlpha(0.85)) * k;
 			card.x = listX + slide;
-			rowLabels[i].x = listX + 20 + slide;
+			rowTags[i].x = listX + 20 + slide;
+			rowLabels[i].x = listX + 108 + slide;
 			rowLocks[i].x = listX + rowW - 104 + slide;
+			rowTags[i].alpha = (sel ? 1 : 0.75) * k;
 			rowLabels[i].alpha = (sel ? 1 : 0.8) * k;
+			rowTags[i].color = sel ? MD3Theme.onPrimaryContainer : MD3Theme.primary;
 			rowLabels[i].color = sel ? MD3Theme.onPrimaryContainer : MD3Theme.onSurface;
 
 			var locked:Bool = weekIsLocked(loadedWeeks[i].fileName);
 			rowLocks[i].text = locked ? '未解锁' : '';
 			rowLocks[i].alpha = 0.75 * k;
 		}
+	}
+
+	function touchChangeWeek(d:Int):Void
+	{
+		if (d == 0) return;
+		changeWeek(d);
+		changeDifficulty();
+		FlxG.sound.play(Paths.sound('scrollMenu'), 0.7);
+	}
+
+	function touchSelectWeek(i:Int):Void
+	{
+		if (i < 0 || i >= loadedWeeks.length || i == curWeek) return;
+		curWeek = i;
+		changeWeek(0);
+		changeDifficulty();
+		FlxG.sound.play(Paths.sound('scrollMenu'), 0.7);
+	}
+
+	function touchAcceptWeek():Void
+	{
+		if (!weekIsLocked(loadedWeeks[curWeek].fileName)) selectWeek();
+		else FlxG.sound.play(Paths.sound('cancelMenu'));
 	}
 
 	#if mobile
@@ -420,26 +459,6 @@ class StoryMenuState extends MusicBeatState
 				return;
 			}
 
-			for (i in 0...rowCards.length)
-			{
-				if (!rowCards[i].visible) continue;
-				if (hitRect(touch.x, touch.y, rowCards[i]))
-				{
-					if (i == curWeek)
-					{
-						if (!weekIsLocked(loadedWeeks[curWeek].fileName)) selectWeek();
-						else FlxG.sound.play(Paths.sound('cancelMenu'));
-					}
-					else
-					{
-						curWeek = i;
-						changeWeek(0);
-						changeDifficulty();
-						FlxG.sound.play(Paths.sound('scrollMenu'));
-					}
-					return;
-				}
-			}
 		}
 	}
 	#end
@@ -572,7 +591,7 @@ class StoryMenuState extends MusicBeatState
 			songText.text += stringThing[i].toUpperCase();
 		}
 
-		weekCountText.text = '共 ' + stringThing.length + ' 首';
+		weekCountText.text = 'WEEK ' + (curWeek + 1) + ' · 共 ' + stringThing.length + ' 首';
 
 		#if !switch
 		intendedScore = Highscore.getWeekScore(loadedWeeks[curWeek].fileName, curDifficulty);
