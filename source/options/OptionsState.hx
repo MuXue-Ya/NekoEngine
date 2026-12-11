@@ -126,6 +126,10 @@ class OptionsState extends MusicBeatState
 	var touchValueFlag:Int = 0;
 	var touchStartY:Float = 0;
 	var touchTracking:Bool = false;
+	var optTouchId:Int = -1;
+	var optStartY:Float = 0;
+	var optLastY:Float = 0;
+	var optMoved:Bool = false;
 
 	var curOption(get, never):Option;
 	function get_curOption():Option
@@ -1029,47 +1033,72 @@ class OptionsState extends MusicBeatState
 	{
 		for (touch in FlxG.touches.list)
 		{
-			if (!touch.justPressed) continue;
-
-			// 1) 开关: 点中直接切换
-			var handled:Bool = false;
-			for (i in 0...switches.length)
+			// 只接右侧选项区, 左侧分类交给 handleCategoryTouch
+			if (touch.justPressed && optTouchId == -1 && touch.x >= leftX + leftW)
 			{
-				var sw = switches[i];
-				if (sw == null || !sw.visible) continue;
-				if (hitBox(touch.x, touch.y, sw.x, sw.y, 64, 32, 10))
-				{
-					if (i != curSelected && nextAccept <= 0) changeSelection(i - curSelected);
-					sw.toggle();
-					handled = true;
-					break;
-				}
+				optTouchId = touch.touchPointID;
+				optStartY = touch.y;
+				optLastY = touch.y;
+				optMoved = false;
 			}
-			if (handled) continue;
-
-			// 2) 选项行: 选中 + 直接动作
-			for (i in 0...optionCards.length)
+			else if (touch.touchPointID == optTouchId)
 			{
-				var card = optionCards[i];
-				if (card == null || !card.visible) continue;
-				if (hitBox(touch.x, touch.y, card.x, card.y, card.width, card.height))
+				if (touch.pressed)
 				{
-					if (i != curSelected && nextAccept <= 0) changeSelection(i - curSelected);
-					var opt = optionsArray[i];
-					if (opt != null && nextAccept <= 0)
+					if (!optMoved && Math.abs(touch.y - optStartY) > 24) optMoved = true;
+					if (optMoved)
 					{
-						if (opt.type == 'bool') acceptOption();
-						else if (opt.type == 'string') stepValue(1);
+						while (touch.y - optLastY > 55) { optLastY += 55; if (nextAccept <= 0) changeSelection(1); }
+						while (optLastY - touch.y > 55) { optLastY -= 55; if (nextAccept <= 0) changeSelection(-1); }
 					}
-					break;
+				}
+				else if (touch.justReleased)
+				{
+					if (!optMoved) handleOptionTap(touch.x, touch.y);
+					optTouchId = -1;
 				}
 			}
 		}
+
+		if (optTouchId != -1)
+		{
+			var still:Bool = false;
+			for (t in FlxG.touches.list)
+				if (t.touchPointID == optTouchId && (t.pressed || t.justPressed)) { still = true; break; }
+			if (!still) { optTouchId = -1; optMoved = false; }
+		}
 	}
 
-	function hitBox(tx:Float, ty:Float, sx:Float, sy:Float, w:Float, h:Float, pad:Float = 6):Bool
+	/** 点按: 开关直接切换, 选项行选中并直接动作 */
+	function handleOptionTap(tx:Float, ty:Float):Void
 	{
-		return tx >= sx - pad && tx <= sx + w + pad && ty >= sy - pad && ty <= sy + h + pad;
+		for (i in 0...switches.length)
+		{
+			var sw = switches[i];
+			if (sw == null || !sw.visible) continue;
+			if (hitBox(tx, ty, sw.x, sw.y, 64, 32, 10))
+			{
+				if (i != curSelected && nextAccept <= 0) changeSelection(i - curSelected);
+				sw.toggle();
+				return;
+			}
+		}
+		for (i in 0...optionCards.length)
+		{
+			var card = optionCards[i];
+			if (card == null || !card.visible) continue;
+			if (hitBox(tx, ty, card.x, card.y, card.width, card.height))
+			{
+				if (i != curSelected && nextAccept <= 0) changeSelection(i - curSelected);
+				var opt = optionsArray[i];
+				if (opt != null && nextAccept <= 0)
+				{
+					if (opt.type == 'bool') acceptOption();
+					else if (opt.type == 'string') stepValue(1);
+				}
+				return;
+			}
+		}
 	}
 
 	function overReset(tx:Float, ty:Float):Bool
