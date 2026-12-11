@@ -32,8 +32,13 @@ class StorageSystem
 	
 	private static function get_folderName():String
 	{
-		return 'NekoEngine';
+		return 'YukiEngine';
 	}
+
+	/** 旧引擎名时期的数据目录名, 仅用于一次性迁移 */
+	private static inline var LEGACY_FOLDER:String = 'NekoEngine';
+
+	private static var legacyMigrated:Bool = false;
 	
 	private static var packageName(get, never):String;
 	
@@ -56,6 +61,59 @@ class StorageSystem
 		return haxe.io.Path.addTrailingSlash(lime.system.System.documentsDirectory);
 		#else
 		return Sys.getCwd();
+		#end
+	}
+
+	/**
+	 * 一次性迁移: 引擎改名前(旧目录名 LEGACY_FOLDER)的存档 / mods / 自定义背景 / 日志
+	 * 整体搬到新目录。只在新目录【还没有任何实质内容】时执行, 旧目录留一份 MOVED.txt 说明。
+	 */
+	public static function migrateLegacyDirectory():Void
+	{
+		#if android
+		if (legacyMigrated) return;
+		legacyMigrated = true;
+
+		try
+		{
+			var root:String = Environment.getExternalStorageDirectory();
+			var legacy:String = root + '/.' + LEGACY_FOLDER;
+			var modern:String = root + '/.' + folderName;
+
+			if (!FileSystem.exists(legacy)) return;
+
+			// 新目录已经解过资源或已有玩家的 mods 就不再动, 避免覆盖
+			if (FileSystem.exists(modern + '/assets') || FileSystem.exists(modern + '/mods')) return;
+
+			if (!FileSystem.exists(modern)) createDirectoryRecursive(modern);
+
+			var moved:Int = 0;
+			for (entry in FileSystem.readDirectory(legacy))
+			{
+				if (entry == '.nomedia') continue;
+				try
+				{
+					FileSystem.rename(legacy + '/' + entry, modern + '/' + entry);
+					moved++;
+				}
+				catch (eItem:Dynamic)
+				{
+					trace('Move failed: ${entry} (${eItem})');
+				}
+			}
+
+			// 旧目录留一份说明, 万一玩家手动去找也知道搬去哪了
+			try
+			{
+				File.saveContent(legacy + '/MOVED.txt', '所有数据已移动到 /.' + folderName);
+			}
+			catch (eNote:Dynamic) {}
+			trace('Migrated save data: .${LEGACY_FOLDER} -> .${folderName} (${moved} items)');
+		}
+		catch (e:Dynamic)
+		{
+			trace('Legacy data migration failed: ' + e);
+		}
 		#end
 	}
 	
@@ -147,7 +205,7 @@ class StorageSystem
 
 	/**
 	 * 首屏(TitleState)阶段调用: 此时所有资产库已注册完毕, Assets.list() 才完整。
-	 * 全部资源解压到 .NekoEngine (getDirectory)。
+	 * 全部资源解压到 .YukiEngine (getDirectory)。
 	 *
 	 * 规则: 已存在的目录绝不覆盖(尊重玩家手动放置的 assets/mods),
 	 *       只补齐缺失文件; 全新安装才做完整解压并提示重启。

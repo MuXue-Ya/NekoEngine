@@ -1155,7 +1155,7 @@ class OptionsState extends MusicBeatState
 				Paths.fitBackground(bg);
 			}
 			_bgFile = null;
-			PopUp.showAlert('导入成功', '背景已更新，返回主菜单即可看到新背景。\n删除 .NekoEngine/backgrounds/menu.png 可恢复默认。');
+			PopUp.showAlert('导入成功', '背景已更新，返回主菜单即可看到新背景。\n删除 .YukiEngine/backgrounds/menu.png 可恢复默认。');
 		}
 		catch (e:Dynamic)
 		{

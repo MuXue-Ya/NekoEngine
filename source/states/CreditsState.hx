@@ -88,8 +88,8 @@ class CreditsState extends MusicBeatState
 		#end
 
 		var defaultList:Array<Array<String>> = [ //名称 - 图标名 - 职责 - 链接 - 主题色
-			['NekoEngine 制作组'],
-			['慕雪',				'',					'NekoEngine 移植作者\n策划 / 程序 / UI 设计',	'https://github.com/MuXue-Ya/NekoEngine',	'CBA7F6'],
+			['YukiEngine 制作组'],
+			['慕雪',				'',					'YukiEngine 移植作者\n策划 / 程序 / UI 设计',	'https://github.com/MuXue-Ya/YukiEngine',	'CBA7F6'],
 			[''],
 			['FNF 手机移植团队'],
 			['StarNova',		'starnova',		'手机移植版主程序',		'https://youtube.com/@starnovaoficial', 		'AA4060'],

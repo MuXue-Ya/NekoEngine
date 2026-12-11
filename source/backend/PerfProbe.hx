@@ -110,7 +110,7 @@ class PerfProbe
 			filePath = dir + '/perf_log.md';
 			File.saveContent(filePath, '');	// 每次启动重建, 一份日志对应一次运行
 			fileHead = [];
-			fileHead.push('# NekoEngine 性能日志');
+			fileHead.push('# YukiEngine 性能日志');
 			fileHead.push('');
 			fileHead.push('> 怎么读：每张表只出现在自己的小节下，表内按时间先后排列。最常看三处——');
 			fileHead.push('> 1)「段小结」：每个界面（标题/主菜单/选曲/打歌）一段的总账，先看这里；');
@@ -164,7 +164,7 @@ class PerfProbe
 			}
 		}
 		catch (e3:Dynamic) {}
-		pushMdRow('env', ['引擎', 'Psych Engine 0.7.3 (NekoEngine 安卓移植)']);
+		pushMdRow('env', ['引擎', 'Psych Engine 0.7.3 (YukiEngine 安卓移植)']);
 	}
 
 	// ===== 每帧钩子(由 Main.hx 注册到 FlxG.signals) =====

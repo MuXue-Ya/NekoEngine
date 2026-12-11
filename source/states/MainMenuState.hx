@@ -99,11 +99,11 @@ class MainMenuState extends MusicBeatState
 		ears.color = MD3Theme.primary;
 		add(ears);
 
-		var titleText:FlxText = new FlxText(48, 140, 0, 'NekoEngine', 52);
+		var titleText:FlxText = new FlxText(48, 140, 0, 'YukiEngine', 52);
 		titleText.setFormat(Paths.font('vcr.ttf'), 52, MD3Theme.onSurface);
 		add(titleText);
 
-		var subText:FlxText = new FlxText(48, 208, 0, 'NekoEngine v0.01  |  Psych Engine ' + psychEngineVersion, 16);
+		var subText:FlxText = new FlxText(48, 208, 0, 'YukiEngine v0.01  |  Psych Engine ' + psychEngineVersion, 16);
 		subText.setFormat(Paths.font('vcr.ttf'), 16, MD3Theme.onSurfaceVariant);
 		add(subText);
 
@@ -360,7 +360,7 @@ class MainMenuState extends MusicBeatState
 				&& touch.x >= donateText.x - 12 && touch.x <= donateText.x + donateText.width + 12
 				&& touch.y >= donateText.y - 12 && touch.y <= donateText.y + donateText.height + 12)
 			{
-				CoolUtil.browserLoad('https://github.com/MuXue-Ya/NekoEngine');
+				CoolUtil.browserLoad('https://github.com/MuXue-Ya/YukiEngine');
 			}
 		}
 	}

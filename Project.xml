@@ -2,7 +2,7 @@
 <project>
 	<!-- _________________________ Application Settings _________________________ -->
 
-	<app title="NekoEngine" file="PsychMobile0.7.3" packageName="com.shadowmario.psychengine073" package="com.shadowmario.psychengine073" main="Main" version="1.2.2" company="ShadowMario" />
+	<app title="YukiEngine" file="YukiEngine" packageName="com.muxue.yukiengine" package="com.muxue.yukiengine" main="Main" version="1.2.2" company="MuXue" />
 
 	<!--Switch Export with Unique ApplicationID and Icon-->
 	<set name="APP_ID" value="0x0100f6c013bbc000" />

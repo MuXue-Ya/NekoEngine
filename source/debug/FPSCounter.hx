@@ -106,7 +106,7 @@ class FPSCounter extends Sprite
 
 		// 文字
 		title = mkText(11, C_DIM);
-		title.text = 'NekoEngine v0.01';
+		title.text = 'YukiEngine v0.01';
 		title.x = PAD;
 		title.y = 8;
 		addChild(title);

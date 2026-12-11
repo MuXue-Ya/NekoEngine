@@ -72,6 +72,7 @@ class Main extends Sprite
 
         #if mobile
 		StorageSystem.getPermissions();
+		StorageSystem.migrateLegacyDirectory();
 		var __dataDir:String = StorageSystem.getDirectory();
 		try
 		{
@@ -208,7 +209,7 @@ class Main extends Sprite
 		dateNow = dateNow.replace(" ", "_");
 		dateNow = dateNow.replace(":", "'");
 
-		path = "crash/" + "NekoEngine_" + dateNow + ".txt";
+		path = "crash/" + "YukiEngine_" + dateNow + ".txt";
 
 		var errorStr:String = Std.string(e.error);
 		var firstStack:String = '';
@@ -231,9 +232,9 @@ class Main extends Sprite
 			}
 		}
 
-		errMsg += "====== NekoEngine 崩溃报告 / Crash Report ======\n\n";
+		errMsg += "====== YukiEngine 崩溃报告 / Crash Report ======\n\n";
 		errMsg += "时间 / Time: " + Date.now().toString() + "\n";
-		errMsg += "版本 / Version: NekoEngine v0.01 (based on Psych Engine 0.7.3 Mobile)\n";
+		errMsg += "版本 / Version: YukiEngine v0.01 (based on Psych Engine 0.7.3 Mobile)\n";
 
 		#if mobile
 		// 设备信息(读系统属性, 失败则跳过)
@@ -290,8 +291,8 @@ class Main extends Sprite
 		errMsg += "\n---------- English ----------\n";
 		errMsg += "The game has encountered a fatal error and crashed.\n";
 		errMsg += "This log has been saved — please send it to the developer to help fix the issue.\n";
-		errMsg += "Report it on GitHub: https://github.com/MuXue-Ya/NekoEngine\n";
-		errMsg += "\n> Crash Handler written by: sqirra-rng | Enhanced by NekoEngine";
+		errMsg += "Report it on GitHub: https://github.com/MuXue-Ya/YukiEngine\n";
+		errMsg += "\n> Crash Handler written by: sqirra-rng | Enhanced by YukiEngine";
 
 		if (!FileSystem.exists(#if mobile StorageSystem.getDirectory() + #end "crash"))
 			FileSystem.createDirectory(#if mobile StorageSystem.getDirectory() + #end "crash");
@@ -311,9 +312,9 @@ class Main extends Sprite
 		shortMsg += "See the log file above for full details.";
 
 		#if mobile
-		PopUp.showAlert("NekoEngine 崩溃 / Crash", shortMsg, "确定 / Close");
+		PopUp.showAlert("YukiEngine 崩溃 / Crash", shortMsg, "确定 / Close");
 		#else
-		Application.current.window.alert(shortMsg, "NekoEngine 崩溃 / Crash");
+		Application.current.window.alert(shortMsg, "YukiEngine 崩溃 / Crash");
 		#end
 		#if DISCORD_ALLOWED
 		DiscordClient.shutdown();
