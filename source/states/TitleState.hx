@@ -20,6 +20,8 @@ import shaders.ColorSwap;
 import states.StoryMenuState;
 import states.OutdatedState;
 import states.MainMenuState;
+import ui.md3.FrostPanel;
+import ui.md3.MD3Theme;
 
 typedef TitleData =
 {
@@ -47,8 +49,7 @@ class TitleState extends MusicBeatState
 	var textGroup:FlxGroup;
 	var ngSpr:FlxSprite;
 	
-	var titleTextColors:Array<FlxColor> = [0xFF33FFFF, 0xFF3333CC];
-	var titleTextAlphas:Array<Float> = [1, .64];
+	// 开始提示(统一为 MD3 药丸)
 
 	var curWacky:Array<String> = [];
 
@@ -180,7 +181,8 @@ class TitleState extends MusicBeatState
 	var logoBl:FlxSprite;
 	var gfDance:FlxSprite;
 	var danceLeft:Bool = false;
-	var titleText:FlxSprite;
+	var startPill:FlxSprite;
+	var startLabel:FlxText;
 	var swagShader:ColorSwap = null;
 
 	function startIntro()
@@ -260,31 +262,18 @@ class TitleState extends MusicBeatState
 			logoBl.shader = swagShader.shader;
 		}
 
-		titleText = new FlxSprite(titleJSON.startx, titleJSON.starty);
-		titleText.frames = Paths.getSparrowAtlas('titleEnter');
-		var animFrames:Array<FlxFrame> = [];
-		@:privateAccess {
-			titleText.animation.findByPrefix(animFrames, "ENTER IDLE");
-			titleText.animation.findByPrefix(animFrames, "ENTER FREEZE");
-		}
-		
-		if (animFrames.length > 0) {
-			newTitle = true;
-			
-			titleText.animation.addByPrefix('idle', "ENTER IDLE", 24);
-			titleText.animation.addByPrefix('press', ClientPrefs.data.flashing ? "ENTER PRESSED" : "ENTER FREEZE", 24);
-		}
-		else {
-			newTitle = false;
-			
-			titleText.animation.addByPrefix('idle', "Press Enter to Begin", 24);
-			titleText.animation.addByPrefix('press', "ENTER PRESSED", 24);
-		}
-		
-		titleText.animation.play('idle');
-		titleText.updateHitbox();
-		// titleText.screenCenter(X);
-		add(titleText);
+		// 开始提示: 统一成引擎的 MD3 药丸(设置页同款圆角/主色/字体)
+		newTitle = true;
+		startPill = new FlxSprite();
+		startPill.pixels = FrostPanel.skin(280, 64, 32);
+		startPill.color = MD3Theme.primary;
+		startPill.screenCenter(X);
+		startPill.y = FlxG.height - 128;
+		add(startPill);
+
+		startLabel = new FlxText(startPill.x, startPill.y + 19, 280, '点击屏幕开始', 22);
+		startLabel.setFormat(Paths.font('vcr.ttf'), 22, MD3Theme.onPrimary, flixel.text.FlxTextAlign.CENTER);
+		add(startLabel);
 
 		var logo:FlxSprite = new FlxSprite().loadGraphic(Paths.image('logo'));
 		logo.antialiasing = ClientPrefs.data.antialiasing;
@@ -397,16 +386,13 @@ class TitleState extends MusicBeatState
 				
 				timer = FlxEase.quadInOut(timer);
 				
-				titleText.color = FlxColor.interpolate(titleTextColors[0], titleTextColors[1], timer);
-				titleText.alpha = FlxMath.lerp(titleTextAlphas[0], titleTextAlphas[1], timer);
+				startPill.alpha = FlxMath.lerp(1, 0.72, timer);
 			}
 			
 			if(pressedEnter)
 			{
-				titleText.color = FlxColor.WHITE;
-				titleText.alpha = 1;
-				
-				if(titleText != null) titleText.animation.play('press');
+				startPill.alpha = 1;
+				startLabel.alpha = 1;
 
 				FlxG.camera.flash(ClientPrefs.data.flashing ? FlxColor.WHITE : 0x4CFFFFFF, 1);
 				FlxG.sound.play(Paths.sound('confirmMenu'), 0.7);

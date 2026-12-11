@@ -13,6 +13,9 @@ import haxe.Json;
 import flixel.util.FlxSpriteUtil;
 import objects.AttachedSprite;
 import options.ModSettingsSubState;
+import ui.md3.MD3Page;
+import ui.md3.MD3Theme;
+import ui.md3.FrostPanel;
 import flixel.addons.transition.FlxTransitionableState;
 
 class ModsMenuState extends MusicBeatState
@@ -67,14 +70,21 @@ class ModsMenuState extends MusicBeatState
 		DiscordClient.changePresence("In the Menus", null);
 		#end
 
-		bg = new FlxSprite().loadGraphic(Paths.image('menuDesat'));
-		bg.color = 0xFF665AFF;
-		bg.antialiasing = ClientPrefs.data.antialiasing;
-		add(bg);
+		MD3Page.backdrop(this);
+		// 模组主色微染(内容色仍取自每个模组的 pack.json)
+		bg = new FlxSprite().makeGraphic(1, 1, 0xFFFFFFFF);
+		bg.scale.set(FlxG.width + 10, FlxG.height + 10);
+		bg.updateHitbox();
 		bg.screenCenter();
+		bg.color = 0xFF665AFF;
+		bg.alpha = 0.16;
+		add(bg);
+		MD3Page.ambient(this);
 
-		bgList = FlxSpriteUtil.drawRoundRect(new FlxSprite(40, 40).makeGraphic(340, 440, FlxColor.TRANSPARENT), 0, 0, 340, 440, 15, 15, FlxColor.BLACK);
-		bgList.alpha = 0.6;
+		bgList = new FlxSprite(40, 40);
+		bgList.pixels = FrostPanel.skin(340, 440, 20);
+		bgList.color = MD3Theme.surfaceContainer;
+		bgList.alpha = FrostPanel.cardAlpha(1.0);
 
 		modsGroup = new FlxTypedGroup<ModItem>();
 
@@ -163,13 +173,13 @@ class ModsMenuState extends MusicBeatState
 			var myX = bgList.x + bgList.width + 20;
 			noModsTxt = new FlxText(myX, 0, FlxG.width - myX - 20, "NO MODS INSTALLED\nPRESS BACK TO EXIT OR INSTALL A MOD", 48);
 			if(FlxG.random.bool(0.1)) noModsTxt.text += '\nBITCH.'; //meanie
-			noModsTxt.setFormat(Paths.font("vcr.ttf"), 32, FlxColor.WHITE, CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+			noModsTxt.setFormat(Paths.font("vcr.ttf"), 32, MD3Theme.onSurface, CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 			noModsTxt.borderSize = 2;
 			add(noModsTxt);
 			noModsTxt.screenCenter(Y);
 
 			var txt = new FlxText(bgList.x + 15, bgList.y + 15, bgList.width - 30, "No Mods found.", 16);
-			txt.setFormat(Paths.font("vcr.ttf"), 16, FlxColor.WHITE);
+			txt.setFormat(Paths.font("vcr.ttf"), 16, MD3Theme.onSurfaceVariant);
 			add(txt);
 
 			FlxG.autoPause = false;
@@ -184,8 +194,10 @@ class ModsMenuState extends MusicBeatState
 		}
 		//
 
-		bgTitle = FlxSpriteUtil.drawRoundRectComplex(new FlxSprite(bgList.x + bgList.width + 20, 40).makeGraphic(840, 180, FlxColor.TRANSPARENT), 0, 0, 840, 180, 15, 15, 0, 0, FlxColor.BLACK);
-		bgTitle.alpha = 0.6;
+		bgTitle = new FlxSprite(bgList.x + bgList.width + 20, 40);
+		bgTitle.pixels = FrostPanel.skin(840, 180, 20);
+		bgTitle.color = MD3Theme.surfaceContainer;
+		bgTitle.alpha = FrostPanel.cardAlpha(1.0);
 		add(bgTitle);
 
 		icon = new FlxSprite(bgTitle.x + 15, bgTitle.y + 15);
@@ -196,22 +208,25 @@ class ModsMenuState extends MusicBeatState
 		modName.scaleY = 0.8;
 		add(modName);
 
-		bgDescription = FlxSpriteUtil.drawRoundRectComplex(new FlxSprite(bgTitle.x, bgTitle.y + 200).makeGraphic(840, 450, FlxColor.TRANSPARENT), 0, 0, 840, 450, 0, 0, 15, 15, FlxColor.BLACK);
-		bgDescription.alpha = 0.6;
+		bgDescription = new FlxSprite(bgTitle.x, bgTitle.y + 200);
+		bgDescription.pixels = FrostPanel.skin(840, 450, 20);
+		bgDescription.color = MD3Theme.surfaceContainer;
+		bgDescription.alpha = FrostPanel.cardAlpha(1.0);
 		add(bgDescription);
 		
 		modDesc = new FlxText(bgDescription.x + 15, bgDescription.y + 15, bgDescription.width - 30, "", 24);
-		modDesc.setFormat(Paths.font("vcr.ttf"), 24, FlxColor.WHITE, LEFT);
+		modDesc.setFormat(Paths.font("vcr.ttf"), 24, MD3Theme.onSurface, LEFT);
 		add(modDesc);
 
 		var myHeight = 100;
 		modRestartText = new FlxText(bgDescription.x + 15, bgDescription.y + bgDescription.height - myHeight - 25, bgDescription.width - 30, "* Moving or Toggling On/Off this Mod will restart the game.", 16);
-		modRestartText.setFormat(Paths.font("vcr.ttf"), 16, FlxColor.WHITE, RIGHT);
+		modRestartText.setFormat(Paths.font("vcr.ttf"), 16, MD3Theme.onSurfaceVariant, RIGHT);
 		add(modRestartText);
 
-		bgButtons = FlxSpriteUtil.drawRoundRectComplex(new FlxSprite(bgDescription.x, bgDescription.y + bgDescription.height - myHeight).makeGraphic(840, myHeight, FlxColor.TRANSPARENT), 0, 0, 840, myHeight, 0, 0, 15, 15, FlxColor.WHITE);
-		bgButtons.color = FlxColor.BLACK;
-		bgButtons.alpha = 0.2;
+		bgButtons = new FlxSprite(bgDescription.x, bgDescription.y + bgDescription.height - myHeight);
+		bgButtons.pixels = FrostPanel.skin(840, myHeight, 20);
+		bgButtons.color = MD3Theme.surfaceContainerHigh;
+		bgButtons.alpha = 0.55;
 		add(bgButtons);
 
 		var buttonsX = bgButtons.x + 320;
@@ -854,8 +869,8 @@ class ModItem extends FlxSpriteGroup
 			}
 		}
 
-		selectBg = new FlxSprite().makeGraphic(1, 1, FlxColor.WHITE);
-		selectBg.alpha = 0.8;
+		selectBg = new FlxSprite().makeGraphic(1, 1, MD3Theme.primaryContainer);
+		selectBg.alpha = 0.85;
 		selectBg.visible = false;
 		add(selectBg);
 
@@ -926,7 +941,7 @@ class MenuButton extends FlxSpriteGroup
 		super(x, y);
 		
 		bg = FlxSpriteUtil.drawRoundRect(new FlxSprite().makeGraphic(width, height, FlxColor.TRANSPARENT), 0, 0, width, height, 15, 15, FlxColor.WHITE);
-		bg.color = FlxColor.BLACK;
+		bg.color = MD3Theme.surfaceContainerHigh;
 		add(bg);
 
 		if(text != null)
@@ -1009,8 +1024,8 @@ class MenuButton extends FlxSpriteGroup
 	public function setButtonVisibility(focusVal:Bool)
 	{
 		alpha = 1;
-		bg.color = focusVal ? FlxColor.WHITE : FlxColor.BLACK;
-		bg.alpha = focusVal ? 0.8 : 0.6;
+		bg.color = focusVal ? MD3Theme.primaryContainer : MD3Theme.surfaceContainerHigh;
+		bg.alpha = focusVal ? 1.0 : 0.95;
 
 		var focusAlpha = focusVal ? 1 : 0.6;
 		if(textOn != null && textOff != null)
@@ -1022,7 +1037,7 @@ class MenuButton extends FlxSpriteGroup
 		else if(icon != null)
 		{
 			icon.alpha = focusAlpha;
-			icon.color = focusVal ? FlxColor.BLACK : FlxColor.WHITE;
+			icon.color = FlxColor.WHITE;
 		}
 
 		if(!enabled) alpha = 0.4;
