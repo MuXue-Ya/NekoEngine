@@ -1101,6 +1101,11 @@ class OptionsState extends MusicBeatState
 		}
 	}
 
+	function hitBox(tx:Float, ty:Float, sx:Float, sy:Float, w:Float, h:Float, pad:Float = 6):Bool
+	{
+		return tx >= sx - pad && tx <= sx + w + pad && ty >= sy - pad && ty <= sy + h + pad;
+	}
+
 	function overReset(tx:Float, ty:Float):Bool
 	{
 		return tx >= resetBtn.x - 8 && tx <= resetBtn.x + resetBtn.width + 8
