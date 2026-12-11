@@ -4,6 +4,7 @@ import backend.Highscore;
 import backend.Song;
 
 import flixel.addons.transition.FlxTransitionableState;
+import flixel.input.touch.FlxTouch;
 
 import flixel.FlxBasic;
 import flixel.util.FlxStringUtil;
@@ -11,14 +12,18 @@ import flixel.util.FlxStringUtil;
 import states.StoryMenuState;
 import states.FreeplayState;
 import options.OptionsState;
+import ui.md3.MD3Page;
 import ui.md3.MD3Rounded;
 import ui.md3.MD3Theme;
 import ui.md3.MD3Switch;
 import ui.md3.FrostPanel;
 
 /**
- * 暂停 (MD3 双面板): 左=菜单列表(继续/重开/难度/打谱/设置/退出), 右=歌曲信息+计数+评分。
- * 输入: 虚拟按键(UP_DOWN+A_B, 打谱时LEFT_FULL) + 键盘; 触控已按用户要求移除(子状态相机偏移问题)。
+ * 暂停 (MD3 双面板, 与设置/选曲同一套版式):
+ *   左=菜单列表(继续/重开/难度/打谱/设置/退出), 右=歌曲信息+计数+评分。
+ * 统一版式: 左上页标题+主色短线, 右上"继续"药丸(子页在它左边多一个返回圆钮), 底部操作提示,
+ *           行卡片 48 高/圆角 14/行距 58, 与设置页行卡片同规格。
+ * 输入: 键盘 + 虚拟按键 + 触控(点行选中, 再点已选中=确认; 点右上按钮)。
  * 关键修复: 子状态内 sprites 默认仍渲染在 camGame(游戏相机,带滚动/缩放)上,
  *          必须显式把每个成员挂到 camOther(恒等相机) —— applyCamAll(), 否则面板跟随相机偏移。
  */
@@ -40,8 +45,13 @@ class PauseSubState extends MusicBeatSubstate
 	var pageCam:FlxCamera;
 	var bg:FlxSprite;
 	var titleText:FlxText;
+	var badgeCard:FlxSprite;
 	var badgeText:FlxText;
 	var hintText:FlxText;
+	var continueBtn:FlxSprite;
+	var continueLabel:FlxText;
+	var backBtn:FlxSprite;
+	var backIcon:FlxSprite;
 
 	var rowCards:Array<FlxSprite> = [];
 	var rowLabels:Array<FlxText> = [];
@@ -50,6 +60,19 @@ class PauseSubState extends MusicBeatSubstate
 	var rowDecL:Array<FlxSprite> = [];
 	var rowDecR:Array<FlxSprite> = [];
 	var allRowMembers:Array<FlxBasic> = [];
+
+	// ===== 版式常量(与 MD3Page 对齐) =====
+	static inline var PANEL_Y:Float = 92;
+	static inline var PANEL_H:Float = 560;
+	static inline var LEFT_X:Float = 36;
+	static inline var LEFT_W:Float = 520;
+	static inline var RIGHT_X:Float = 572;
+	static inline var RIGHT_W:Float = 672;
+	static inline var ROW_X:Float = 56;
+	static inline var ROW_W:Float = 480;
+	static inline var ROW_H:Float = 48;
+	static inline var ROW_PITCH:Float = 58;
+	static inline var ROW_TOP:Float = 136;
 
 	// 右侧信息面板
 	var infoValues:Array<FlxText> = [];
@@ -99,41 +122,59 @@ class PauseSubState extends MusicBeatSubstate
 		bg.alpha = 0;
 		add(bg);
 		FlxTween.tween(bg, {alpha: FrostPanel.shadeAlpha(0.88)}, 0.25, {ease: FlxEase.quartOut});
+		MD3Page.ambient(this);
 
-		titleText = new FlxText(0, 14, FlxG.width, '已暂停', 28);
-		titleText.setFormat(Paths.font('vcr.ttf'), 28, MD3Theme.onSurface, CENTER);
-		add(titleText);
+		// ===== 统一页头: 标题 + 主色短线 + 右侧"继续"药丸(子页多一个返回圆钮) =====
+		titleText = MD3Page.title(this, '已暂停');
 
-		badgeText = new FlxText(0, 20, FlxG.width - 36, '', 15);
-		badgeText.setFormat(Paths.font('vcr.ttf'), 15, MD3Theme.primary, RIGHT);
-		badgeText.visible = false;
+		var badgeX:Float = titleText.x + titleText.width + 18;
+		badgeCard = new FlxSprite(badgeX, 16);
+		badgeCard.pixels = FrostPanel.skin(96, 30, 15);
+		badgeCard.color = MD3Theme.primaryContainer;
+		badgeCard.alpha = 0.92;
+		add(badgeCard);
+		badgeText = new FlxText(badgeX, 22, 96, '', 14);
+		badgeText.setFormat(Paths.font('vcr.ttf'), 14, MD3Theme.onPrimaryContainer, flixel.text.FlxTextAlign.CENTER);
 		add(badgeText);
 		updateBadge();
 
+		continueBtn = new FlxSprite(FlxG.width - MD3Page.MARGIN - 104, MD3Page.BTN_TOP);
+		continueBtn.pixels = FrostPanel.skin(104, 44, 22);
+		continueBtn.color = MD3Theme.primaryContainer;
+		continueBtn.alpha = 0.92;
+		add(continueBtn);
+		continueLabel = new FlxText(continueBtn.x, continueBtn.y + 11, 104, '继续', 18);
+		continueLabel.setFormat(Paths.font('vcr.ttf'), 18, MD3Theme.onPrimaryContainer, flixel.text.FlxTextAlign.CENTER);
+		add(continueLabel);
+
+		var backPair = MD3Page.button(this, continueBtn.x - MD3Page.BTN_GAP - MD3Page.BTN, MD3Page.BTN_TOP, MD3Rounded.createBackArrow(28, 3));
+		backBtn = backPair.bg;
+		backIcon = backPair.icon;
+
 		// ===== 左面板: 菜单 =====
-		var leftPanel:FlxSprite = new FlxSprite(36, 80);
-		leftPanel.pixels = FrostPanel.skin(520, 360, 18);
+		var leftPanel:FlxSprite = new FlxSprite(LEFT_X, PANEL_Y);
+		leftPanel.pixels = FrostPanel.skin(LEFT_W, PANEL_H, 22);
 		leftPanel.color = MD3Theme.surfaceContainer;
 		leftPanel.alpha = FrostPanel.cardAlpha(1.0);
 		add(leftPanel);
-		var leftCap:FlxText = new FlxText(56, 92, 0, '菜单', 14);
+		var leftCap:FlxText = new FlxText(ROW_X, PANEL_Y + 12, 0, '菜单', 14);
 		leftCap.setFormat(Paths.font('vcr.ttf'), 14, MD3Theme.onSurfaceVariant);
+		leftCap.alpha = 0.9;
 		add(leftCap);
 
 		// ===== 右面板: 歌曲信息/计数/评分 =====
-		var rightPanel:FlxSprite = new FlxSprite(572, 80);
-		rightPanel.pixels = FrostPanel.skin(672, 360, 18);
+		var rightPanel:FlxSprite = new FlxSprite(RIGHT_X, PANEL_Y);
+		rightPanel.pixels = FrostPanel.skin(RIGHT_W, PANEL_H, 22);
 		rightPanel.color = MD3Theme.surfaceContainer;
 		rightPanel.alpha = FrostPanel.cardAlpha(1.0);
 		add(rightPanel);
-		var rightCap:FlxText = new FlxText(600, 92, 0, '歌曲信息', 14);
+		var rightCap:FlxText = new FlxText(RIGHT_X + 20, PANEL_Y + 12, 0, '歌曲信息', 14);
 		rightCap.setFormat(Paths.font('vcr.ttf'), 14, MD3Theme.onSurfaceVariant);
+		rightCap.alpha = 0.9;
 		add(rightCap);
 		buildInfoPanel();
 
-		hintText = new FlxText(0, 688, FlxG.width, '↑↓ 选择 · A 确认 · B 返回/继续', 14);
-		hintText.setFormat(Paths.font('vcr.ttf'), 14, MD3Theme.onSurfaceVariant, CENTER);
-		add(hintText);
+		hintText = MD3Page.hint(this, '↑↓ 选择 · A 确认 · B 继续/返回 · 点按行可直接选择', FlxG.height - 44);
 
 		// 谱面加载失败浮层(原版语义, 加在面板之上)
 		missingTextBG = new FlxSprite().makeGraphic(1, 1, FlxColor.BLACK);
@@ -207,10 +248,11 @@ class PauseSubState extends MusicBeatSubstate
 
 	function updateBadge():Void
 	{
-		if (PlayState.chartingMode) badgeText.text = '打谱模式';
-		else if (PlayState.instance != null && PlayState.instance.practiceMode) badgeText.text = '练习模式';
-		else { badgeText.text = ''; badgeText.visible = false; return; }
-		badgeText.visible = true;
+		var show:Bool = false;
+		if (PlayState.chartingMode) { badgeText.text = '打谱模式'; show = true; }
+		else if (PlayState.instance != null && PlayState.instance.practiceMode) { badgeText.text = '练习模式'; show = true; }
+		badgeText.visible = show;
+		badgeCard.visible = show;
 	}
 
 	function goMainList():Void { curPage = 0; menuItems = menuItemsOG; regenMenu(); }
@@ -255,15 +297,14 @@ class PauseSubState extends MusicBeatSubstate
 
 		super.update(elapsed);
 
+		#if mobile
+		handleTouch();
+		#end
+
 		#if android
 		if (FlxG.android.justReleased.BACK) { onBack(); return; }
 		#end
 		if (controls.BACK) { onBack(); return; }
-
-		if (controls.UI_UP_P)
-			changeSelection(-1);
-		if (controls.UI_DOWN_P)
-			changeSelection(1);
 
 		if (menuItems[curSelected] == 'Skip Time')
 		{
@@ -293,11 +334,16 @@ class PauseSubState extends MusicBeatSubstate
 			}
 		}
 
+		if (controls.UI_UP_P)
+			changeSelection(-1);
+		if (controls.UI_DOWN_P)
+			changeSelection(1);
+
 		if (controls.ACCEPT && (cantUnpause <= 0 || !controls.controllerMode))
 			activateCurrent();
 	}
 
-	// ===== 动作(键盘ACCEPT/虚拟按键共用; 语义=原版) =====
+	// ===== 动作(键盘ACCEPT/虚拟按键/触控共用; 语义=原版) =====
 
 	function activateCurrent():Void
 	{
@@ -472,7 +518,23 @@ class PauseSubState extends MusicBeatSubstate
 	function recolorRows():Void
 	{
 		for (j in 0...rowCards.length)
-			rowCards[j].color = (j == curSelected) ? MD3Theme.primaryContainer : MD3Theme.surfaceContainerHigh;
+		{
+			var sel:Bool = (j == curSelected);
+			rowCards[j].color = sel ? MD3Theme.primaryContainer : MD3Theme.surfaceContainerHigh;
+			rowCards[j].alpha = sel ? 1.0 : FrostPanel.cardAlpha(0.85);
+			if (j < rowLabels.length && rowLabels[j] != null)
+				rowLabels[j].color = sel ? MD3Theme.onPrimaryContainer : MD3Theme.onSurface;
+		}
+	}
+
+	function selectTo(i:Int):Void
+	{
+		if (i < 0 || i >= rowCards.length) return;
+		FlxG.sound.play(Paths.sound('scrollMenu'), 0.4);
+		curSelected = i;
+		recolorRows();
+		missingText.visible = false;
+		missingTextBG.visible = false;
 	}
 
 	function regenMenu():Void
@@ -491,14 +553,17 @@ class PauseSubState extends MusicBeatSubstate
 		rowDecR.resize(0);
 		skipRowIdx = -1;
 
-		// 行几何: 左面板(36,80,520,360)内 x=56 w=480 h=40 pitch=44 首行 y=118
+		// 返回圆钮: 子页才显示(主列表的"返回"=继续)
+		backBtn.visible = (curPage != 0);
+		backIcon.visible = (curPage != 0);
+
 		for (i in 0...menuItems.length)
 		{
 			var key:String = menuItems[i];
-			var cy:Float = 118 + i * 44;
+			var cy:Float = ROW_TOP + i * ROW_PITCH;
 
-			var card:FlxSprite = new FlxSprite(56, cy);
-			card.pixels = FrostPanel.skin(480, 40, 10);
+			var card:FlxSprite = new FlxSprite(ROW_X, cy);
+			card.pixels = FrostPanel.skin(ROW_W, ROW_H, 14);
 			card.color = MD3Theme.surfaceContainerHigh;
 			add(card);
 			allRowMembers.push(card);
@@ -506,15 +571,15 @@ class PauseSubState extends MusicBeatSubstate
 
 			// 难度子页: 原始难度名 + 返回; 其余页: labelOf 中文
 			var labelText:String = (curPage == 1 && key != 'BACK') ? key : labelOf(key);
-			var label:FlxText = new FlxText(76, cy + 9, 0, labelText, 17);
-			label.setFormat(Paths.font('vcr.ttf'), 17, MD3Theme.onSurface);
+			var label:FlxText = new FlxText(ROW_X + 20, cy + 13, ROW_W - 160, labelText, 18);
+			label.setFormat(Paths.font('vcr.ttf'), 18, MD3Theme.onSurface);
 			add(label);
 			allRowMembers.push(label);
 			rowLabels.push(label);
 
 			if (key == 'Toggle Practice Mode' || key == 'Toggle Botplay')
 			{
-				var sw:MD3Switch = new MD3Switch(456, cy + 4,
+				var sw:MD3Switch = new MD3Switch(ROW_X + ROW_W - 76, cy + 8,
 					(key == 'Toggle Practice Mode') ? PlayState.instance.practiceMode : PlayState.instance.cpuControlled, null);
 				add(sw);
 				allRowMembers.push(sw);
@@ -527,13 +592,13 @@ class PauseSubState extends MusicBeatSubstate
 			{
 				skipRowIdx = i;
 				rowSwitches.push(null);
-				var valT:FlxText = new FlxText(200, cy + 11, 150, '', 15);
-				valT.setFormat(Paths.font('vcr.ttf'), 15, MD3Theme.onSurfaceVariant, RIGHT);
+				var valT:FlxText = new FlxText(240, cy + 13, 200, '', 16);
+				valT.setFormat(Paths.font('vcr.ttf'), 16, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.RIGHT);
 				add(valT);
 				allRowMembers.push(valT);
 				rowValues.push(valT);
 
-				var decL:FlxSprite = new FlxSprite(360, cy + 4);
+				var decL:FlxSprite = new FlxSprite(ROW_X + ROW_W - 84, cy + 8);
 				decL.pixels = MD3Rounded.createBitmap(32, 32, 8);
 				decL.color = MD3Theme.primaryContainer;
 				add(decL);
@@ -545,7 +610,7 @@ class PauseSubState extends MusicBeatSubstate
 				add(decLText);
 				allRowMembers.push(decLText);
 
-				var decR:FlxSprite = new FlxSprite(398, cy + 4);
+				var decR:FlxSprite = new FlxSprite(ROW_X + ROW_W - 44, cy + 8);
 				decR.pixels = MD3Rounded.createBitmap(32, 32, 8);
 				decR.color = MD3Theme.primaryContainer;
 				add(decR);
@@ -580,13 +645,13 @@ class PauseSubState extends MusicBeatSubstate
 		var labels:Array<String> = ['曲名', '难度', '进度', '得分', '失误', '死亡次数', '评分', '模式'];
 		for (i in 0...labels.length)
 		{
-			var ly:Float = 120 + i * 39;
-			var l:FlxText = new FlxText(600, ly, 0, labels[i], 16);
+			var ly:Float = PANEL_Y + 48 + i * 52;
+			var l:FlxText = new FlxText(RIGHT_X + 20, ly, 0, labels[i], 16);
 			l.setFormat(Paths.font('vcr.ttf'), 16, MD3Theme.onSurfaceVariant);
 			add(l);
 
-			var v:FlxText = new FlxText(760, ly, 456, '', 16);
-			v.setFormat(Paths.font('vcr.ttf'), 16, MD3Theme.onSurface, RIGHT);
+			var v:FlxText = new FlxText(RIGHT_X + 180, ly, RIGHT_W - 200, '', 16);
+			v.setFormat(Paths.font('vcr.ttf'), 16, MD3Theme.onSurface, flixel.text.FlxTextAlign.RIGHT);
 			add(v);
 			infoValues.push(v);
 		}
@@ -631,6 +696,52 @@ class PauseSubState extends MusicBeatSubstate
 			else if (key == 'Toggle Botplay') rowSwitches[i].on = PlayState.instance.cpuControlled;
 		}
 	}
+
+	// ===== 触控: 点行选中, 再点已选中=确认; 点右上"继续"/返回 =====
+
+	#if mobile
+	function hitRect(tx:Float, ty:Float, spr:FlxSprite, pad:Float = 6):Bool
+	{
+		if (spr == null || !spr.visible) return false;
+		return tx >= spr.x - pad && tx <= spr.x + spr.width + pad
+			&& ty >= spr.y - pad && ty <= spr.y + spr.height + pad;
+	}
+
+	function handleTouch():Void
+	{
+		for (touch in FlxG.touches.list)
+		{
+			if (!touch.justPressed) continue;
+
+			if (hitRect(touch.x, touch.y, continueBtn))
+			{
+				if (cantUnpause > 0) continue;
+				close();
+				return;
+			}
+			if (curPage != 0 && hitRect(touch.x, touch.y, backBtn))
+			{
+				onBack();
+				return;
+			}
+			for (i in 0...rowCards.length)
+			{
+				if (!hitRect(touch.x, touch.y, rowCards[i])) continue;
+				if (curPage == 2 && menuItems[i] == 'Skip Time')
+				{
+					// 跳转时间行: 点 < > 单步, 点其余位置先选中
+					if (hitRect(touch.x, touch.y, rowDecL[i])) { FlxG.sound.play(Paths.sound('scrollMenu'), 0.4); curTime -= 1000; wrapSkipTime(); updateSkipTimeText(); }
+					else if (hitRect(touch.x, touch.y, rowDecR[i])) { FlxG.sound.play(Paths.sound('scrollMenu'), 0.4); curTime += 1000; wrapSkipTime(); updateSkipTimeText(); }
+					else selectTo(i);
+					return;
+				}
+				if (i == curSelected) activateCurrent();
+				else selectTo(i);
+				return;
+			}
+		}
+	}
+	#end
 
 	// ===== 相机修复: 子状态成员默认渲染在 camGame 上(带滚动/缩放) —— 显式挂到恒等相机 =====
 

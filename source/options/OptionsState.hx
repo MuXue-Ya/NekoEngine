@@ -12,6 +12,7 @@ import backend.ClientPrefs;
 import states.LoadingState;
 import states.PlayState;
 import states.MainMenuState;
+import ui.md3.MD3Page;
 import ui.md3.MD3Switch;
 import ui.md3.FrostPanel;
 import ui.md3.MD3Slider;
@@ -88,7 +89,6 @@ class OptionsState extends MusicBeatState
 	var catIcons:FlxTypedGroup<FlxSprite>;
 	var rowAccent:FlxSprite;	// 右侧选中行左侧指示条(平滑滑动)
 	var headLine:FlxSprite;		// 右标题下的强调线(切换时展开)
-	var leftLine:FlxSprite;		// 左标题"设 置"下的强调线
 	var catCount:FlxText;		// 右侧标题行末的"共 N 项"
 	var pillY:Float = 0;
 	var pillReady:Bool = false;
@@ -180,17 +180,17 @@ class OptionsState extends MusicBeatState
 		leftCard.alpha = FrostPanel.cardAlpha(1.0);
 		add(leftCard);
 
-		var leftTitle:FlxText = new FlxText(leftX + 24, panelY + 14, 0, "设 置", 24);
-		leftTitle.setFormat(Paths.font("vcr.ttf"), 24, MD3Theme.onSurface, flixel.text.FlxTextAlign.LEFT);
-		add(leftTitle);
-		leftLine = new FlxSprite(leftX + 26, panelY + 52);
-		leftLine.pixels = MD3Rounded.createBitmap(30, 3, 1);
-		leftLine.color = MD3Theme.primary;
-		leftLine.alpha = 0.75;
-		add(leftLine);
+		// 页标题(与选曲/暂停同一版式): 左上角标题 + 主色短线
+		MD3Page.title(this, '设 置');
+
+		// 左面板底部版本信息(与主菜单左下角呼应, 填充导航卡留白)
+		var verText:FlxText = new FlxText(leftX + 24, panelY + panelH - 32, leftW - 48, 'YukiEngine v0.01', 13);
+		verText.setFormat(Paths.font("vcr.ttf"), 13, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.LEFT);
+		verText.alpha = 0.55;
+		add(verText);
 
 		// 分类选中胶囊: 在文字下层, 切换分类时平滑滑到新位置
-		catPill = new FlxSprite(leftX + 20, panelY + 66);
+		catPill = new FlxSprite(leftX + 20, panelY + 28);
 		catPill.pixels = FrostPanel.skin(leftW - 34, 42, 14);
 		catPill.color = MD3Theme.primaryContainer;
 		catPill.alpha = 0.9;
@@ -265,34 +265,34 @@ class OptionsState extends MusicBeatState
 		descBar.clipRect = descBarRect;
 		add(descBar);
 
-		// 右上角自绘返回按钮(不用虚拟按键)
-		backBtn = new FlxSprite(FlxG.width - 36 - 48, 18);
-		backBtn.pixels = FrostPanel.skin(48, 48, 24);
+		// 右上角自绘返回按钮(不用虚拟按键) —— 与暂停/玩法调整同尺寸 44
+		backBtn = new FlxSprite(FlxG.width - MD3Page.MARGIN - MD3Page.BTN, MD3Page.BTN_TOP);
+		backBtn.pixels = FrostPanel.skin(MD3Page.BTN, MD3Page.BTN, MD3Page.BTN / 2);
 		backBtn.color = MD3Theme.surfaceContainerHigh;
 		add(backBtn);
-		backIcon = new FlxSprite(backBtn.x, backBtn.y);
-		backIcon.pixels = MD3Rounded.createBackArrow(48, 3);
+		backIcon = new FlxSprite(backBtn.x + 8, backBtn.y + 8);
+		backIcon.pixels = MD3Rounded.createBackArrow(28, 3);
 		backIcon.color = MD3Theme.onSurface;
 		add(backIcon);
 
 		// 重置按钮(返回键左侧): 选中任意一行后点它 = 该行恢复默认值
 		// 间距72: 两个按钮±8的触控外扩区不能重叠, 否则可能同时触发重置和返回
 		// 导入背景按钮(重置左边): 弹系统相册选图, 存为 backgrounds/menu.png
-		bgImportBtn = new FlxSprite(FlxG.width - 36 - 48 - 72 - 72, 18);
-		bgImportBtn.pixels = FrostPanel.skin(48, 48, 24);
+		bgImportBtn = new FlxSprite(backBtn.x - (MD3Page.BTN + MD3Page.BTN_GAP) * 2, MD3Page.BTN_TOP);
+		bgImportBtn.pixels = FrostPanel.skin(MD3Page.BTN, MD3Page.BTN, MD3Page.BTN / 2);
 		bgImportBtn.color = MD3Theme.surfaceContainerHigh;
 		add(bgImportBtn);
-		bgImportIcon = new FlxSprite(bgImportBtn.x + 10, bgImportBtn.y + 10);
+		bgImportIcon = new FlxSprite(bgImportBtn.x + 8, bgImportBtn.y + 8);
 		bgImportIcon.pixels = MD3Rounded.createImageIcon(28, 3);
 		bgImportIcon.color = MD3Theme.onSurface;
 		add(bgImportIcon);
 
-		resetBtn = new FlxSprite(FlxG.width - 36 - 48 - 72, 18);
-		resetBtn.pixels = FrostPanel.skin(48, 48, 24);
+		resetBtn = new FlxSprite(backBtn.x - (MD3Page.BTN + MD3Page.BTN_GAP), MD3Page.BTN_TOP);
+		resetBtn.pixels = FrostPanel.skin(MD3Page.BTN, MD3Page.BTN, MD3Page.BTN / 2);
 		resetBtn.color = MD3Theme.surfaceContainerHigh;
 		add(resetBtn);
-		resetIcon = new FlxSprite(resetBtn.x, resetBtn.y);
-		resetIcon.pixels = MD3Rounded.createResetIcon(48, 3);
+		resetIcon = new FlxSprite(resetBtn.x + 8, resetBtn.y + 8);
+		resetIcon.pixels = MD3Rounded.createResetIcon(28, 3);
 		resetIcon.color = MD3Theme.onSurface;
 		add(resetIcon);
 
@@ -928,7 +928,7 @@ class OptionsState extends MusicBeatState
 		}
 
 		// ===== 左侧分类: 选中胶囊平滑滑动 + 图标/文字配色 =====
-		var pillTarget:Float = panelY + 74 + curCat * 56 - 8;
+		var pillTarget:Float = panelY + 28 + curCat * 56 - 8;
 		if (!pillReady)
 		{
 			pillY = pillTarget;
@@ -940,7 +940,7 @@ class OptionsState extends MusicBeatState
 		{
 			var ct = catTexts.members[i];
 			if (ct == null) continue;
-			ct.y = panelY + 74 + i * 56;
+			ct.y = panelY + 28 + i * 56;
 			var sel:Bool = (i == curCat);
 			ct.color = sel ? MD3Theme.primary : MD3Theme.onSurfaceVariant;
 			ct.alpha = sel ? 1 : 0.78;

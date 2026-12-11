@@ -15,6 +15,7 @@ import mobile.backend.utils.TouchMenuUtil;
 #end
 
 import ui.md3.MD3Rounded;
+import ui.md3.MD3Page;
 import ui.md3.MD3Theme;
 import ui.md3.FrostPanel;
 
@@ -173,26 +174,20 @@ class FreeplayState extends MusicBeatState
 		shade.alpha = FrostPanel.shadeAlpha(0.65);
 		add(shade);
 
-		// 左上角返回按钮(‹): 试听中=停止试听, 否则回主菜单
-		backBtn = new FlxSprite(36, 18);
-		backBtn.pixels = FrostPanel.skin(44, 44, 22);
+		// 右上角返回按钮(‹): 试听中=停止试听, 否则回主菜单 —— 与设置/暂停同一位置
+		backBtn = new FlxSprite(FlxG.width - MD3Page.MARGIN - MD3Page.BTN, MD3Page.BTN_TOP);
+		backBtn.pixels = FrostPanel.skin(MD3Page.BTN, MD3Page.BTN, MD3Page.BTN / 2);
 		backBtn.color = MD3Theme.surfaceContainerHigh;
 		add(backBtn);
 		backIcon = new FlxSprite(backBtn.x + 8, backBtn.y + 8);
 		backIcon.pixels = MD3Rounded.createBackArrow(28, 3);
-		backIcon.color = 0xFFFFFFFF;
+		backIcon.color = MD3Theme.onSurface;
 		add(backIcon);
 
-		// ===== 标题区 =====
-		titleText = new FlxText(104, 18, 0, '自由游戏', 24);
-		titleText.setFormat(Paths.font('vcr.ttf'), 24, MD3Theme.onSurface);
-		add(titleText);
-		titleLine = new FlxSprite(106, 52);
-		titleLine.pixels = MD3Rounded.createBitmap(34, 3, 1);
-		titleLine.color = MD3Theme.primary;
-		titleLine.alpha = 0.8;
-		add(titleLine);
-		hintText = new FlxText(104, 62, 0, '', 12);
+		// ===== 标题区(与设置/暂停/玩法调整同一版式) =====
+		titleText = MD3Page.title(this, '自由游戏');
+		titleLine = null;	// 强调线由 MD3Page.title 统一生成
+		hintText = new FlxText(36, 56, 0, '', 12);
 		hintText.setFormat(Paths.font('vcr.ttf'), 12, MD3Theme.onSurfaceVariant);
 		hintText.alpha = 0.8;
 		hintText.text = '共 ' + songs.length + ' 首 · 上下滑动选歌, 再点一次开始';

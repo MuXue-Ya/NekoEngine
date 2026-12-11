@@ -1,9 +1,11 @@
 package substates;
 
 import flixel.input.touch.FlxTouch;
+import ui.md3.MD3Page;
 import ui.md3.MD3Rounded;
 import ui.md3.MD3Theme;
 import ui.md3.MD3Switch;
+import ui.md3.FrostPanel;
 
 /**
  * 玩法调整 (MD3):
@@ -39,7 +41,8 @@ class GameplayChangersSubstate extends MusicBeatSubstate
 
 	#if mobile
 	// 触控诊断(本轮验证用): 红点=引擎认为的触点位置, 底部红字=坐标+命中行, 抬手停留0.6秒便于截图
-	public static var touchDebug:Bool = true;
+	// 0.7.3 收尾: 默认关闭, 只在排查触控命中时手动打开
+	public static var touchDebug:Bool = false;
 	var dbgDot:FlxSprite;
 	var dbgText:FlxText;
 	var dbgHold:Float = 0;
@@ -136,28 +139,27 @@ class GameplayChangersSubstate extends MusicBeatSubstate
 		var bg:FlxSprite = new FlxSprite().makeGraphic(FlxG.width, FlxG.height, MD3Theme.surface);
 		bg.alpha = 0.88;
 		add(bg);
+		MD3Page.ambient(this);
 
-		var title:FlxText = new FlxText(0, 20, FlxG.width, '玩法调整', 30);
-		title.setFormat(Paths.font('vcr.ttf'), 30, MD3Theme.onSurface, CENTER);
-		add(title);
+		// 统一页头: 标题左上 + 主色短线; 右上=返回圆钮, 它左边=恢复默认圆钮(与设置页同款)
+		MD3Page.title(this, '玩法调整');
 
-		// 左上返回 / 右上恢复默认
-		backBtn = new FlxSprite(36, 18);
-		backBtn.pixels = MD3Rounded.createBitmap(44, 44, 22);
+		backBtn = new FlxSprite(FlxG.width - MD3Page.MARGIN - MD3Page.BTN, MD3Page.BTN_TOP);
+		backBtn.pixels = FrostPanel.skin(MD3Page.BTN, MD3Page.BTN, MD3Page.BTN / 2);
 		backBtn.color = MD3Theme.surfaceContainerHigh;
 		add(backBtn);
 		var backIcon:FlxSprite = new FlxSprite(backBtn.x + 8, backBtn.y + 8);
 		backIcon.pixels = MD3Rounded.createBackArrow(28, 3);
-		backIcon.color = 0xFFFFFFFF;
+		backIcon.color = MD3Theme.onSurface;
 		add(backIcon);
 
-		resetBtn = new FlxSprite(FlxG.width - 36 - 44, 18);
-		resetBtn.pixels = MD3Rounded.createBitmap(44, 44, 22);
+		resetBtn = new FlxSprite(backBtn.x - MD3Page.BTN_GAP - MD3Page.BTN, MD3Page.BTN_TOP);
+		resetBtn.pixels = FrostPanel.skin(MD3Page.BTN, MD3Page.BTN, MD3Page.BTN / 2);
 		resetBtn.color = MD3Theme.surfaceContainerHigh;
 		add(resetBtn);
 		var resetIcon:FlxSprite = new FlxSprite(resetBtn.x + 8, resetBtn.y + 8);
 		resetIcon.pixels = MD3Rounded.createResetIcon(28, 3);
-		resetIcon.color = 0xFFFFFFFF;
+		resetIcon.color = MD3Theme.onSurface;
 		add(resetIcon);
 
 		getOptions();
@@ -165,15 +167,15 @@ class GameplayChangersSubstate extends MusicBeatSubstate
 		for (i in 0...optionsArray.length)
 		{
 			var opt:GameplayOption = optionsArray[i];
-			var cy:Float = 96 + i * 62;
+			var cy:Float = 96 + i * 58;
 
-			var card:FlxSprite = new FlxSprite(60, cy);
-			card.pixels = MD3Rounded.createBitmap(1160, 52, 12);
+			var card:FlxSprite = new FlxSprite(36, cy);
+			card.pixels = FrostPanel.skin(FlxG.width - 72, 48, 14);
 			card.color = MD3Theme.surfaceContainer;
 			add(card);
 			rowCards.push(card);
 
-			var label:FlxText = new FlxText(84, cy + 14, 0, getLabel(opt.name), 20);
+			var label:FlxText = new FlxText(60, cy + 13, 0, getLabel(opt.name), 20);
 			label.setFormat(Paths.font('vcr.ttf'), 20, MD3Theme.onSurface);
 			add(label);
 			rowLabels.push(label);
@@ -181,7 +183,7 @@ class GameplayChangersSubstate extends MusicBeatSubstate
 			if(opt.type == 'bool')
 			{
 				var optRef:GameplayOption = opt;
-				var sw:MD3Switch = new MD3Switch(1120, cy + 10, opt.getValue() == true, function(v:Bool)
+				var sw:MD3Switch = new MD3Switch(FlxG.width - 36 - 12 - 64, cy + 8, opt.getValue() == true, function(v:Bool)
 				{
 					optRef.setValue(v);
 					optRef.change();
@@ -196,12 +198,12 @@ class GameplayChangersSubstate extends MusicBeatSubstate
 			else
 			{
 				rowSwitches.push(null);	// 平行数组占位: 保证 rowSwitches[i] 与 optionsArray[i] 严格对应(修复开关视觉错刷)
-				var valT:FlxText = new FlxText(830, cy + 14, 230, '', 18);
+				var valT:FlxText = new FlxText(880, cy + 13, 270, '', 18);
 				valT.setFormat(Paths.font('vcr.ttf'), 18, MD3Theme.onSurfaceVariant, RIGHT);
 				add(valT);
 				rowValues.push(valT);
 
-				var decL:FlxSprite = new FlxSprite(1080, cy + 10);
+				var decL:FlxSprite = new FlxSprite(1162, cy + 8);
 				decL.pixels = MD3Rounded.createBitmap(32, 32, 8);
 				decL.color = MD3Theme.primaryContainer;
 				add(decL);
@@ -211,7 +213,7 @@ class GameplayChangersSubstate extends MusicBeatSubstate
 				add(decLText);
 				rowDecL.push(decL);
 
-				var decR:FlxSprite = new FlxSprite(1160, cy + 10);
+				var decR:FlxSprite = new FlxSprite(1200, cy + 8);
 				decR.pixels = MD3Rounded.createBitmap(32, 32, 8);
 				decR.color = MD3Theme.primaryContainer;
 				add(decR);
@@ -224,6 +226,8 @@ class GameplayChangersSubstate extends MusicBeatSubstate
 				updateTextFrom(opt);
 			}
 		}
+
+		MD3Page.hint(this, '↑↓ 选择 · ←→ 调整 · A 切换/确认 · B 返回 · RESET 恢复默认', FlxG.height - 44);
 
 		#if mobile
 		if (touchDebug)
