@@ -139,7 +139,6 @@ class StoryMenuState extends MusicBeatState
 
 		trackText = new FlxText(RIGHT_X + 28, PANEL_Y + 118, RIGHT_W - 56, '', 20);
 		trackText.setFormat(Paths.font('vcr.ttf'), 20, MD3Theme.onSurface);
-		trackText.lineSpacing = 6;
 		add(trackText);
 
 		// 难度切换: < 难度名 > (圆形小按钮 + 居中文字)
