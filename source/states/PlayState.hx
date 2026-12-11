@@ -1613,6 +1613,7 @@ class PlayState extends MusicBeatState
 
 		notes = new FlxTypedGroup<Note>();
 		noteGroup.add(notes);
+		Note.resetCounters();	// C1 诊断: 每歌归零, 结束时的[池]日志只统计本歌
 
 		var noteData:Array<SwagSection>;
 

@@ -224,6 +224,12 @@ class Note extends FlxSprite
 	var inPool:Bool = false;	// 防双回收: 同一对象被 push 两次会让两个音符共用同一实例
 	public static var createdCount:Int = 0;	// 诊断: 真正 new 出来的音符数
 	public static var reusedCount:Int = 0;	// 诊断: 从池里复用的次数
+	// 计数是开机累计值; 每首歌开局归零, [池] 日志才能反映本歌是否真的复用
+	public static function resetCounters():Void
+	{
+		createdCount = 0;
+		reusedCount = 0;
+	}
 
 	public static function obtain(strumTime:Float, noteData:Int, ?prevNote:Note, ?sustainNote:Bool = false, ?inEditor:Bool = false, ?createdFrom:Dynamic = null):Note
 	{
