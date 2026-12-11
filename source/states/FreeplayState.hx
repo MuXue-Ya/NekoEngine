@@ -205,12 +205,14 @@ class FreeplayState extends MusicBeatState
 		listAccent.origin.set(2, 22);
 		add(listAccent);
 
+		// 渲染优化: 歌曲行共用同一张卡片贴图
+		var rowBitmap = FrostPanel.skin(rowW, rowH, 14);
 		for (i in 0...songs.length)
 		{
 			var cy:Float = listY + i * (rowH + rowGap);
 
 			var card:FlxSprite = new FlxSprite(listX, cy);
-			card.pixels = FrostPanel.skin(rowW, rowH, 14);
+			card.pixels = rowBitmap;
 			card.color = MD3Theme.surfaceContainer;
 			card.alpha = 0;
 			card.visible = card.active = false;

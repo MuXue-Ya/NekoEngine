@@ -197,6 +197,8 @@ class StoryMenuState extends MusicBeatState
 		add(changersText);
 
 		// ===== 周目行 =====
+		// 渲染优化: 周目卡共用同一张贴图
+		var rowBitmap = FrostPanel.skin(rowW, rowH, 14);
 		var num:Int = 0;
 		for (i in 0...WeekData.weeksList.length)
 		{
@@ -208,7 +210,7 @@ class StoryMenuState extends MusicBeatState
 
 				var cy:Float = listTop + num * (rowH + rowGap);
 				var card:FlxSprite = new FlxSprite(listX, cy);
-				card.pixels = FrostPanel.skin(rowW, rowH, 14);
+				card.pixels = rowBitmap;
 				card.color = MD3Theme.surfaceContainerHigh;
 				card.alpha = 0;
 				add(card);

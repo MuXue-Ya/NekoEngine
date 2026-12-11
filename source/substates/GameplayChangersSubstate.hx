@@ -164,13 +164,15 @@ class GameplayChangersSubstate extends MusicBeatSubstate
 
 		getOptions();
 
+		// 渲染优化: 行卡片共用同一张贴图
+		var rowBitmap = FrostPanel.skin(FlxG.width - 72, 48, 14);
 		for (i in 0...optionsArray.length)
 		{
 			var opt:GameplayOption = optionsArray[i];
 			var cy:Float = 96 + i * 58;
 
 			var card:FlxSprite = new FlxSprite(36, cy);
-			card.pixels = FrostPanel.skin(FlxG.width - 72, 48, 14);
+			card.pixels = rowBitmap;
 			card.color = MD3Theme.surfaceContainer;
 			add(card);
 			rowCards.push(card);

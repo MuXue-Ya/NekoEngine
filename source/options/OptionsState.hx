@@ -606,6 +606,8 @@ class OptionsState extends MusicBeatState
 		headK = 0;
 		descK = 0.2;
 
+		// 渲染优化: 行卡片共用同一张贴图
+		var rowBitmap = FrostPanel.skin(FlxG.width - rightX - 36 - 48, 48, 14);
 		for (i in 0...optionsArray.length)
 		{
 			var opt:Option = optionsArray[i];
@@ -622,7 +624,7 @@ class OptionsState extends MusicBeatState
 			grpOptions.add(optionText);
 
 			var card:FlxSprite = new FlxSprite(rightX + 24 + 34, rowsStartY + i * rowSpacing - 9);
-			card.pixels = FrostPanel.skin(FlxG.width - rightX - 36 - 48, 48, 14);
+			card.pixels = rowBitmap;
 			card.color = MD3Theme.surfaceContainerHigh;
 			card.alpha = 0;
 			grpCards.add(card);

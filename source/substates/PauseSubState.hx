@@ -557,13 +557,15 @@ class PauseSubState extends MusicBeatSubstate
 		backBtn.visible = (curPage != 0);
 		backIcon.visible = (curPage != 0);
 
+		// 渲染优化: 行卡片共用同一张贴图(同尺寸), 少建 FlxGraphic / 可合批
+		var rowBitmap = FrostPanel.skin(ROW_W, ROW_H, 14);
 		for (i in 0...menuItems.length)
 		{
 			var key:String = menuItems[i];
 			var cy:Float = ROW_TOP + i * ROW_PITCH;
 
 			var card:FlxSprite = new FlxSprite(ROW_X, cy);
-			card.pixels = FrostPanel.skin(ROW_W, ROW_H, 14);
+			card.pixels = rowBitmap;
 			card.color = MD3Theme.surfaceContainerHigh;
 			add(card);
 			allRowMembers.push(card);
