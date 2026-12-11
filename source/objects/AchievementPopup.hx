@@ -14,15 +14,29 @@ class AchievementPopup extends openfl.display.Sprite {
 	{
 		super();
 
-		// bg
-		graphics.beginFill(FlxColor.BLACK);
-		graphics.drawRoundRect(0, 0, 420, 130, 16, 16);
+		// ===== 卡片底: 与游戏内 MD3 深色卡片同款 =====
+		var W:Float = 440;
+		var H:Float = 132;
+		graphics.beginFill(0x16141C, 0.94);
+		graphics.drawRoundRect(0, 0, W, H, 18, 18);
+		graphics.endFill();
+		graphics.lineStyle(1, 0xFFFFFF, 0.10);
+		graphics.drawRoundRect(0.5, 0.5, W - 1, H - 1, 18, 18);
+		graphics.lineStyle(1, 0xFFFFFF, 0.06);
+		graphics.moveTo(16, 1.5);
+		graphics.lineTo(W - 16, 1.5);
 
-		// achievement icon
+		// 图标底卡
+		graphics.lineStyle();
+		graphics.beginFill(0x2B2930, 1);
+		graphics.drawRoundRect(16, 18, 96, 96, 20, 20);
+		graphics.endFill();
+
+		// ===== 成就图标 =====
 		var graphic = null;
 		var hasAntialias:Bool = ClientPrefs.data.antialiasing;
 		var image:String = 'achievements/$achieve';
-		
+
 		var achievement:Achievement = null;
 		if(Achievements.exists(achieve)) achievement = Achievements.get(achieve);
 
@@ -44,16 +58,15 @@ class AchievementPopup extends openfl.display.Sprite {
 
 		if(graphic == null) graphic = Paths.image('unknownMod', false);
 
-		var sizeX = 100;
-		var sizeY = 100;
+		if(graphic != null && graphic.bitmap != null)
+		{
+			var bmpImg = graphic.bitmap;
+			var iconSize:Float = 80;
+			graphics.beginBitmapFill(bmpImg, new Matrix(iconSize / bmpImg.width, 0, 0, iconSize / bmpImg.height, 24, 26), false, hasAntialias);
+			graphics.drawRect(24, 26, iconSize, iconSize);
+		}
 
-		var imgX = 15;
-		var imgY = 15;
-		var image = graphic.bitmap;
-		graphics.beginBitmapFill(image, new Matrix(sizeX / image.width, 0, 0, sizeY / image.height, imgX, imgY), false, hasAntialias);
-		graphics.drawRect(imgX, imgY, sizeX + 10, sizeY + 10);
-
-		// achievement name/description
+		// ===== 文案 =====
 		var name:String = 'Unknown';
 		var desc:String = 'Description not found';
 		if(achievement != null)
@@ -62,18 +75,10 @@ class AchievementPopup extends openfl.display.Sprite {
 			if(achievement.description != null)  desc = achievement.description;
 		}
 
-		var textX = sizeX + imgX + 15;
-		var textY = imgY + 20;
-
-		var text:FlxText = new FlxText(0, 0, 270, 'TEST!!!', 16);
-		text.setFormat(Paths.font("vcr.ttf"), 16, FlxColor.WHITE, LEFT);
-		drawTextAt(text, name, textX, textY);
-		drawTextAt(text, desc, textX, textY + 30);
+		drawLine('成就解锁', 130, 22, 13, 0xCBA7F6, 290);
+		drawLine(name, 130, 42, 19, 0xE6E0E9, 290);
+		drawLine(desc, 130, 76, 12, 0x9C99A6, 290);
 		graphics.endFill();
-
-		text.graphic.bitmap.dispose();
-		text.graphic.bitmap.disposeImage();
-		text.destroy();
 
 		// other stuff
 		FlxG.stage.addEventListener(Event.RESIZE, onResize);
@@ -91,17 +96,29 @@ class AchievementPopup extends openfl.display.Sprite {
 	}
 
 	var bitmaps:Array<BitmapData> = [];
-	function drawTextAt(text:FlxText, str:String, textX:Float, textY:Float)
-	{
-		text.text = str;
-		text.updateHitbox();
 
-		var clonedBitmap:BitmapData = text.graphic.bitmap.clone();
-		bitmaps.push(clonedBitmap);
-		graphics.beginBitmapFill(clonedBitmap, new Matrix(1, 0, 0, 1, textX, textY), false, false);
-		graphics.drawRect(textX, textY, text.width + textX, text.height + textY);
+	// 用一段文字生成位图并画到卡片上(宽度超限自动横向压缩)
+	function drawLine(str:String, x:Float, y:Float, size:Int, color:Int, maxW:Float):Void
+	{
+		var t:FlxText = new FlxText(0, 0, 0, str, size);
+		t.setFormat(Paths.font('vcr.ttf'), size, color, LEFT);
+		t.text = str;
+		t.updateHitbox();
+		if(t.graphic == null || t.graphic.bitmap == null) return;
+
+		var sc:Float = (t.width > maxW && t.width > 0) ? maxW / t.width : 1;
+		var bd:BitmapData = t.graphic.bitmap.clone();
+		bitmaps.push(bd);
+		graphics.beginBitmapFill(bd, new Matrix(sc, 0, 0, 1, x, y), false, false);
+		graphics.drawRect(x, y, Math.ceil(t.width * sc), t.height);
+
+		// 源贴图用完即释放(克隆体在弹窗结束时统一释放)
+		var src:BitmapData = t.graphic.bitmap;
+		t.graphic = null;
+		src.dispose();
+		t.destroy();
 	}
-	
+
 	var lerpTime:Float = 0;
 	var countedTime:Float = 0;
 	var timePassed:Float = -1;
