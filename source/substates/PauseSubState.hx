@@ -22,7 +22,7 @@ import ui.md3.FrostPanel;
  *   左=菜单列表(继续/重开/难度/打谱/设置/退出), 右=歌曲信息+计数+评分。
  * 统一版式: 左上页标题+主色短线, 右上子页返回圆钮, 底部操作提示,
  *           行卡片 48 高/圆角 14/行距 58, 与设置页行卡片同规格。
- * 输入: 键盘 + 虚拟按键 + 触控(点行选中, 再点已选中=确认; 点右上按钮)。
+ * 输入: 键盘 + 虚拟按键(方向/A/B); 子页右上返回圆钮。暂停里不用触控(子状态触控坐标不可靠)。
  * 关键修复: 子状态内 sprites 默认仍渲染在 camGame(游戏相机,带滚动/缩放)上,
  *          必须显式把每个成员挂到 camOther(恒等相机) —— applyCamAll(), 否则面板跟随相机偏移。
  */
@@ -163,7 +163,7 @@ class PauseSubState extends MusicBeatSubstate
 		add(rightCap);
 		buildInfoPanel();
 
-		hintText = MD3Page.hint(this, '点行选中 · 再点确认 · 返回键退出', FlxG.height - 44);
+		hintText = MD3Page.hint(this, '↑↓ 选择 · A 确认 · B 继续/返回', FlxG.height - 44);
 
 		// 谱面加载失败浮层(原版语义, 加在面板之上)
 		missingTextBG = new FlxSprite().makeGraphic(1, 1, FlxColor.BLACK);
@@ -180,6 +180,12 @@ class PauseSubState extends MusicBeatSubstate
 		add(missingText);
 
 		goMainList();
+
+		#if mobile
+		// 暂停菜单恢复虚拟按键(触控在子状态里坐标不可靠, 按钮是稳的)
+		addVirtualPad(PlayState.chartingMode ? 'LEFT_FULL' : 'UP_DOWN', 'A_B');
+		if (virtualPad != null) virtualPad.cameras = [pageCam];
+		#end
 
 		// 关键: 本子状态所有成员显式挂到恒等相机(默认会落在 camGame 上跟随相机偏移)
 		applyCamAll();
@@ -280,10 +286,6 @@ class PauseSubState extends MusicBeatSubstate
 
 		super.update(elapsed);
 
-		#if mobile
-		handleTouch();
-		#end
-
 		#if android
 		if (FlxG.android.justReleased.BACK) { onBack(); return; }
 		#end
@@ -326,7 +328,7 @@ class PauseSubState extends MusicBeatSubstate
 			activateCurrent();
 	}
 
-	// ===== 动作(键盘ACCEPT/虚拟按键/触控共用; 语义=原版) =====
+	// ===== 动作(键盘ACCEPT/虚拟按键共用; 语义=原版) =====
 
 	function activateCurrent():Void
 	{
@@ -680,39 +682,6 @@ class PauseSubState extends MusicBeatSubstate
 			else if (key == 'Toggle Botplay') rowSwitches[i].on = PlayState.instance.cpuControlled;
 		}
 	}
-
-	// ===== 触控: 点行选中, 再点已选中=确认; 子页点右上返回 =====
-	#if mobile
-	function hitRect(tx:Float, ty:Float, spr:FlxSprite, pad:Float = 6):Bool
-	{
-		if (spr == null || !spr.visible) return false;
-		return tx >= spr.x - pad && tx <= spr.x + spr.width + pad
-			&& ty >= spr.y - pad && ty <= spr.y + spr.height + pad;
-	}
-
-	function handleTouch():Void
-	{
-		for (touch in FlxG.touches.list)
-		{
-			if (!touch.justPressed) continue;
-
-			if (curPage != 0 && hitRect(touch.x, touch.y, backBtn))
-			{
-				onBack();
-				return;
-			}
-			for (i in 0...rowCards.length)
-			{
-				if (!hitRect(touch.x, touch.y, rowCards[i])) continue;
-				backend.PerfProbe.log('[暂停] 触控 x=' + Math.round(touch.x) + ' y=' + Math.round(touch.y)
-					+ ' 行=' + i + ' 键=' + menuItems[i] + ' 当前=' + curSelected);
-				if (i == curSelected) activateCurrent();
-				else selectTo(i);
-				return;
-			}
-		}
-	}
-	#end
 
 	// ===== 相机修复: 子状态成员默认渲染在 camGame 上(带滚动/缩放) —— 显式挂到恒等相机 =====
 
