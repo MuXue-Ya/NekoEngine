@@ -4,7 +4,6 @@ import backend.Highscore;
 import backend.Song;
 
 import flixel.addons.transition.FlxTransitionableState;
-import flixel.input.touch.FlxTouch;
 
 import flixel.FlxBasic;
 import flixel.util.FlxStringUtil;
@@ -174,7 +173,7 @@ class PauseSubState extends MusicBeatSubstate
 		add(rightCap);
 		buildInfoPanel();
 
-		hintText = MD3Page.hint(this, '↑↓ 选择 · A 确认 · B 继续/返回 · 点按行可直接选择', FlxG.height - 44);
+		hintText = MD3Page.hint(this, '↑↓ 选择 · A 确认 · B 继续/返回', FlxG.height - 44);
 
 		// 谱面加载失败浮层(原版语义, 加在面板之上)
 		missingTextBG = new FlxSprite().makeGraphic(1, 1, FlxColor.BLACK);
@@ -296,10 +295,6 @@ class PauseSubState extends MusicBeatSubstate
 			pauseMusic.volume += 0.01 * elapsed;
 
 		super.update(elapsed);
-
-		#if mobile
-		handleTouch();
-		#end
 
 		#if android
 		if (FlxG.android.justReleased.BACK) { onBack(); return; }
@@ -696,52 +691,6 @@ class PauseSubState extends MusicBeatSubstate
 			else if (key == 'Toggle Botplay') rowSwitches[i].on = PlayState.instance.cpuControlled;
 		}
 	}
-
-	// ===== 触控: 点行选中, 再点已选中=确认; 点右上"继续"/返回 =====
-
-	#if mobile
-	function hitRect(tx:Float, ty:Float, spr:FlxSprite, pad:Float = 6):Bool
-	{
-		if (spr == null || !spr.visible) return false;
-		return tx >= spr.x - pad && tx <= spr.x + spr.width + pad
-			&& ty >= spr.y - pad && ty <= spr.y + spr.height + pad;
-	}
-
-	function handleTouch():Void
-	{
-		for (touch in FlxG.touches.list)
-		{
-			if (!touch.justPressed) continue;
-
-			if (hitRect(touch.x, touch.y, continueBtn))
-			{
-				if (cantUnpause > 0) continue;
-				close();
-				return;
-			}
-			if (curPage != 0 && hitRect(touch.x, touch.y, backBtn))
-			{
-				onBack();
-				return;
-			}
-			for (i in 0...rowCards.length)
-			{
-				if (!hitRect(touch.x, touch.y, rowCards[i])) continue;
-				if (curPage == 2 && menuItems[i] == 'Skip Time')
-				{
-					// 跳转时间行: 点 < > 单步, 点其余位置先选中
-					if (hitRect(touch.x, touch.y, rowDecL[i])) { FlxG.sound.play(Paths.sound('scrollMenu'), 0.4); curTime -= 1000; wrapSkipTime(); updateSkipTimeText(); }
-					else if (hitRect(touch.x, touch.y, rowDecR[i])) { FlxG.sound.play(Paths.sound('scrollMenu'), 0.4); curTime += 1000; wrapSkipTime(); updateSkipTimeText(); }
-					else selectTo(i);
-					return;
-				}
-				if (i == curSelected) activateCurrent();
-				else selectTo(i);
-				return;
-			}
-		}
-	}
-	#end
 
 	// ===== 相机修复: 子状态成员默认渲染在 camGame 上(带滚动/缩放) —— 显式挂到恒等相机 =====
 

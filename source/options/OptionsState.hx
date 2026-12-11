@@ -19,6 +19,7 @@ import ui.md3.MD3Slider;
 import ui.md3.MD3Theme;
 import ui.md3.MD3Rounded;
 import mobile.backend.utils.TouchMenuUtil;
+import flixel.input.touch.FlxTouch;
 import mobile.backend.utils.PopUp;
 import openfl.net.FileReference;
 import openfl.events.Event;
@@ -955,17 +956,7 @@ class OptionsState extends MusicBeatState
 
 		// ===== 触控 =====
 		#if mobile
-		TouchMenuUtil.update(optionCards, curSelected,
-			function(d:Int) changeSelection(d),
-			function(i:Int) { if (nextAccept <= 0) changeSelection(i - curSelected); },
-			function() {
-				if (nextAccept > 0) return;
-				var opt = optionsArray[curSelected];
-				if (opt != null && (opt.type == 'int' || opt.type == 'float' || opt.type == 'percent'))
-					return; // 滑动条直接拖
-				touchAcceptFlag = true;
-			}
-		);
+		handleOptionsTouch();
 		handleCategoryTouch();
 		handleBackTouch();
 		handleResetTouch();
@@ -1033,6 +1024,54 @@ class OptionsState extends MusicBeatState
 	}
 
 	#if mobile
+	/** 触控: 点开关直接切换; 点选项行=选中并直接动作(bool切换/字符串换值); 数值行交给滑条拖动 */
+	function handleOptionsTouch():Void
+	{
+		for (touch in FlxG.touches.list)
+		{
+			if (!touch.justPressed) continue;
+
+			// 1) 开关: 点中直接切换
+			var handled:Bool = false;
+			for (i in 0...switches.length)
+			{
+				var sw = switches[i];
+				if (sw == null || !sw.visible) continue;
+				if (hitBox(touch.x, touch.y, sw.x, sw.y, 64, 32, 10))
+				{
+					if (i != curSelected && nextAccept <= 0) changeSelection(i - curSelected);
+					sw.toggle();
+					handled = true;
+					break;
+				}
+			}
+			if (handled) continue;
+
+			// 2) 选项行: 选中 + 直接动作
+			for (i in 0...optionCards.length)
+			{
+				var card = optionCards[i];
+				if (card == null || !card.visible) continue;
+				if (hitBox(touch.x, touch.y, card.x, card.y, card.width, card.height))
+				{
+					if (i != curSelected && nextAccept <= 0) changeSelection(i - curSelected);
+					var opt = optionsArray[i];
+					if (opt != null && nextAccept <= 0)
+					{
+						if (opt.type == 'bool') acceptOption();
+						else if (opt.type == 'string') stepValue(1);
+					}
+					break;
+				}
+			}
+		}
+	}
+
+	function hitBox(tx:Float, ty:Float, sx:Float, sy:Float, w:Float, h:Float, pad:Float = 6):Bool
+	{
+		return tx >= sx - pad && tx <= sx + w + pad && ty >= sy - pad && ty <= sy + h + pad;
+	}
+
 	function overReset(tx:Float, ty:Float):Bool
 	{
 		return tx >= resetBtn.x - 8 && tx <= resetBtn.x + resetBtn.width + 8
