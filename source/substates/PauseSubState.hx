@@ -296,6 +296,10 @@ class PauseSubState extends MusicBeatSubstate
 
 		super.update(elapsed);
 
+		#if mobile
+		handleTouch();
+		#end
+
 		#if android
 		if (FlxG.android.justReleased.BACK) { onBack(); return; }
 		#end
@@ -343,6 +347,7 @@ class PauseSubState extends MusicBeatSubstate
 	function activateCurrent():Void
 	{
 		var daSelected:String = menuItems[curSelected];
+		backend.PerfProbe.log('[暂停] 确认 页=' + curPage + ' 行=' + curSelected + ' 键=' + daSelected);
 
 		if (curPage == 1)	// 难度子页
 		{
@@ -691,6 +696,45 @@ class PauseSubState extends MusicBeatSubstate
 			else if (key == 'Toggle Botplay') rowSwitches[i].on = PlayState.instance.cpuControlled;
 		}
 	}
+
+	// ===== 触控: 点行选中, 再点已选中=确认; 点右上"继续"/返回 =====
+	#if mobile
+	function hitRect(tx:Float, ty:Float, spr:FlxSprite, pad:Float = 6):Bool
+	{
+		if (spr == null || !spr.visible) return false;
+		return tx >= spr.x - pad && tx <= spr.x + spr.width + pad
+			&& ty >= spr.y - pad && ty <= spr.y + spr.height + pad;
+	}
+
+	function handleTouch():Void
+	{
+		for (touch in FlxG.touches.list)
+		{
+			if (!touch.justPressed) continue;
+
+			if (hitRect(touch.x, touch.y, continueBtn))
+			{
+				if (cantUnpause > 0) continue;
+				close();
+				return;
+			}
+			if (curPage != 0 && hitRect(touch.x, touch.y, backBtn))
+			{
+				onBack();
+				return;
+			}
+			for (i in 0...rowCards.length)
+			{
+				if (!hitRect(touch.x, touch.y, rowCards[i])) continue;
+				backend.PerfProbe.log('[暂停] 触控 x=' + Math.round(touch.x) + ' y=' + Math.round(touch.y)
+					+ ' 行=' + i + ' 键=' + menuItems[i] + ' 当前=' + curSelected);
+				if (i == curSelected) activateCurrent();
+				else selectTo(i);
+				return;
+			}
+		}
+	}
+	#end
 
 	// ===== 相机修复: 子状态成员默认渲染在 camGame 上(带滚动/缩放) —— 显式挂到恒等相机 =====
 
