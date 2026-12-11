@@ -46,6 +46,7 @@ import states.TitleState;
 	#if !ios public var invisibleButtonPause:Bool = false; #end
 	#end
 	public var timeBarType:String = 'Time Left';
+	public var timeBarGradient:Bool = true;
 	public var scoreZoom:Bool = true;
 	public var noReset:Bool = false;
 	public var healthBarAlpha:Float = 1;

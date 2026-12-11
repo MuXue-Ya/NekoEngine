@@ -143,6 +143,35 @@ class CoolUtil
 		// #end
 	}
 
+	// 评级 / 全连名的中文显示映射
+	// 注意: ratingName / ratingFC 的内部值仍然是英文, 只在显示时翻译
+	// 这样模组和 Lua 读到的还是 'SFC' 'Perfect!!' 这类原值, 不会坏
+	public static var ratingTranslations:Map<String, String> = [
+		'You Suck!' => '你太烂了！',
+		'Shit' => '屎',
+		'Bad' => '差',
+		'Bruh' => '呃',
+		'Meh' => '一般',
+		'Nice' => '不错',
+		'Good' => '好',
+		'Great' => '很好',
+		'Sick!' => '厉害！',
+		'Perfect!!' => '完美！！',
+		'SFC' => '完美全连',
+		'GFC' => '良好全连',
+		'FC' => '全连',
+		'SDCB' => '个位数断连',
+		'Clear' => '通关'
+	];
+
+	/** 把评级 / 全连名翻成中文显示, 没收录的原样返回 */
+	public static function ratingText(name:String):String
+	{
+		if (name == null) return '';
+		var text:Null<String> = ratingTranslations.get(name);
+		return text != null ? text : name;
+	}
+
 	public static function setTextBorderFromString(text:FlxText, border:String)
 	{
 		switch(border.toLowerCase().trim())

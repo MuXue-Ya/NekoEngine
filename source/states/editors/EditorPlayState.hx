@@ -977,7 +977,7 @@ class EditorPlayState extends MusicBeatSubstate
 		if(totalPlayed != 0)
 		{
 			var percent:Float = CoolUtil.floorDecimal(ratingPercent * 100, 2);
-			str = '$percent% - $ratingFC';
+			str = '$percent% - ${CoolUtil.ratingText(ratingFC)}';
 		}
 		scoreTxt.text = '命中: $songHits | 失误: $songMisses | 评价: $str';
 	}

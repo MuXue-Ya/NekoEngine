@@ -338,6 +338,9 @@ class OptionsState extends MusicBeatState
 			['Time Left', 'Time Elapsed', 'Song Name', 'Disabled']);
 		addOption(option);
 
+		var option:Option = new Option('时间条渐变', "时间条的颜色从对手渐变到玩家。", 'timeBarGradient', 'bool');
+		addOption(option);
+
 		var option:Option = new Option('闪光效果', "如果你对闪光敏感，请关闭此项！", 'flashing', 'bool');
 		addOption(option);
 

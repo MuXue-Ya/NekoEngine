@@ -561,6 +561,7 @@ class PlayState extends MusicBeatState
 		timeBar.screenCenter(X);
 		timeBar.alpha = 0;
 		timeBar.visible = showTime;
+		reloadTimeBarColors();
 		uiGroup.add(timeBar);
 		uiGroup.add(timeTxt);
 
@@ -878,6 +879,17 @@ class PlayState extends MusicBeatState
 
 	public function reloadHealthBarColors() {
 		healthBar.setColors(FlxColor.fromRGB(dad.healthColorArray[0], dad.healthColorArray[1], dad.healthColorArray[2]),
+			FlxColor.fromRGB(boyfriend.healthColorArray[0], boyfriend.healthColorArray[1], boyfriend.healthColorArray[2]));
+	}
+
+	// 时间条渐变: 对手颜色 -> 玩家颜色, 角色换了也跟着换
+	public function reloadTimeBarColors() {
+		if (timeBar == null || dad == null || boyfriend == null) return;
+		if (!ClientPrefs.data.timeBarGradient) {
+			timeBar.clearGradient();
+			return;
+		}
+		timeBar.setGradient(FlxColor.fromRGB(dad.healthColorArray[0], dad.healthColorArray[1], dad.healthColorArray[2]),
 			FlxColor.fromRGB(boyfriend.healthColorArray[0], boyfriend.healthColorArray[1], boyfriend.healthColorArray[2]));
 	}
 
@@ -1319,11 +1331,11 @@ class PlayState extends MusicBeatState
 		if (ret == LuaUtils.Function_Stop)
 			return;
 
-		var str:String = ratingName;
+		var str:String = CoolUtil.ratingText(ratingName);
 		if(totalPlayed != 0)
 		{
 			var percent:Float = CoolUtil.floorDecimal(ratingPercent * 100, 2);
-			str += ' (${percent}%) - ${ratingFC}';
+			str += ' (${percent}%) - ${CoolUtil.ratingText(ratingFC)}';
 		}
 
 		var tempScore:String = '得分: ${songScore}'
@@ -2763,6 +2775,7 @@ class PlayState extends MusicBeatState
 						}
 				}
 				reloadHealthBarColors();
+				reloadTimeBarColors();
 
 			case 'Change Scroll Speed':
 				if (songSpeedType != "constant")

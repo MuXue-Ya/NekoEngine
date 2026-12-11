@@ -604,7 +604,7 @@ class PauseSubState extends MusicBeatSubstate
 		infoValues[4].text = Std.string(PlayState.instance.songMisses);
 		infoValues[5].text = Std.string(PlayState.deathCounter);
 		if (PlayState.instance.totalPlayed > 0)
-			infoValues[6].text = PlayState.instance.ratingName + ' ' + CoolUtil.floorDecimal(PlayState.instance.ratingPercent * 100, 2) + '%';
+			infoValues[6].text = CoolUtil.ratingText(PlayState.instance.ratingName) + ' ' + CoolUtil.floorDecimal(PlayState.instance.ratingPercent * 100, 2) + '%';
 		else
 			infoValues[6].text = '—';
 		var modeStr:String = '';

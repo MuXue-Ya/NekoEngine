@@ -8,10 +8,6 @@
     {
       "asset": "assets/shared/images/alphabet.png",
       "blocksize": "4x4"
-    },
-    {
-      "asset": "assets/shared/images/noteSplashes/*",
-      "blocksize": "4x4"
     }
   ],
     "excludes": [
@@ -29,6 +25,7 @@
     "assets/shared/images/characters/senpai.png",
     "assets/shared/images/characters/spirit.png",
     "assets/shared/images/healthBar.png",
+    "assets/shared/images/noteSplashes/*",
     "assets/secrets/images/*"
   ]
 }
