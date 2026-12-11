@@ -13,13 +13,13 @@ import ui.md3.MD3Page;
 import ui.md3.MD3Rounded;
 import ui.md3.MD3Theme;
 import ui.md3.FrostPanel;
-import mobile.backend.utils.TouchMenuUtil;
 
 /**
- * 故事模式 (MD3, 以设置页为准):
- *   左面板 = 周目列表卡片(选中高亮/锁定态/错峰入场)
- *   右面板 = 周目标题 + 曲目列表 + 难度切换 + 本周分数 + 开始按钮
- *   背景/氛围/页头/按钮/行卡片全部走 MD3Page 统一规格。
+ * 故事模式 (MD3, 版式照搬选曲页):
+ *   左 = 周目列表(58 高行卡片/选中主色/未解锁标记/错峰入场/超长周目名自动压缩)
+ *   右 = 详情卡: 周目名 + 曲目数 + 难度胶囊 + 曲目列表 + 本周分数 + 开始按钮
+ *   触屏点选周目、点已选中开始; 键盘上下选周目/左右换难度/回车开始/ESC 返回/C 玩法调整
+ * 逻辑(周数据/难度/锁关卡/载入流程)与原版一致。
  */
 class StoryMenuState extends MusicBeatState
 {
@@ -32,38 +32,41 @@ class StoryMenuState extends MusicBeatState
 
 	var loadedWeeks:Array<WeekData> = [];
 
-	// ===== 版式常量(与设置页一致) =====
-	static inline var PANEL_Y:Float = 92;
-	static inline var PANEL_H:Float = 560;
-	static inline var LEFT_X:Float = 36;
-	static inline var LEFT_W:Float = 520;
-	static inline var RIGHT_X:Float = 572;
-	static inline var RIGHT_W:Float = 672;
-	static inline var ROW_X:Float = 56;
-	static inline var ROW_W:Float = 480;
-	static inline var ROW_H:Float = 48;
-	static inline var ROW_PITCH:Float = 56;
-	static inline var ROW_TOP:Float = 136;
+	// ===== 布局(照选曲页) =====
+	var listX:Float = 36;
+	var rowW:Float = 764;
+	var rowH:Float = 58;
+	var rowGap:Float = 10;
+	var listTop:Float = 92;
+	var listBottom:Float = 644;
 	static inline var VISIBLE_ROWS:Int = 8;
+
+	var panelX:Float = 830;
+	var panelW:Float = 414;
+	var panelH:Float = 584;
+	var panelY:Float = 100;
 
 	// ===== MD3 元素 =====
 	var titleText:FlxText;
 	var backBtn:FlxSprite;
 	var backIcon:FlxSprite;
-	var leftPanel:FlxSprite;
-	var rightPanel:FlxSprite;
-	var leftCap:FlxText;
-	var rightTitle:FlxText;
-	var headLine:FlxSprite;
+	var panelCard:FlxSprite;
 	var weekNameText:FlxText;
-	var trackText:FlxText;
+	var weekCountText:FlxText;
+	var divider:FlxSprite;
+	var diffChip:FlxSprite;
+	var diffLBtn:FlxSprite;
+	var diffRBtn:FlxSprite;
+	var diffNameText:FlxText;
+	var songCard:FlxSprite;
+	var songText:FlxText;
 	var scoreText:FlxText;
-	var diffText:FlxText;
-	var diffBtnL:FlxSprite;
-	var diffBtnR:FlxSprite;
 	var startBtn:FlxSprite;
 	var startText:FlxText;
 	var lockText:FlxText;
+	var changersBtn:FlxSprite;
+	var changersIcon:FlxSprite;
+	var changersText:FlxText;
 
 	var rowCards:Array<FlxSprite> = [];
 	var rowLabels:Array<FlxText> = [];
@@ -71,9 +74,7 @@ class StoryMenuState extends MusicBeatState
 
 	// ===== 动画 =====
 	var titleK:Float = 0;
-	var headK:Float = 0;
-	var lineRect:FlxRect;
-	var rightK:Float = 0;
+	var panelK:Float = 0;
 	var rowK:Array<Float> = [];
 	var rowDelay:Array<Float> = [];
 	var scrollOffset:Int = 0;
@@ -94,93 +95,106 @@ class StoryMenuState extends MusicBeatState
 		if (curWeek >= WeekData.weeksList.length) curWeek = 0;
 		persistentUpdate = persistentDraw = true;
 
-		MD3Page.backdrop(this);
+		MD3Page.backdrop(this, 0.65);
 		MD3Page.ambient(this);
 
 		titleText = MD3Page.title(this, '故事模式');
-
-		// 右上角返回
 		var backPair = MD3Page.backButton(this);
 		backBtn = backPair.bg;
 		backIcon = backPair.icon;
 
-		// 左面板: 周目列表
-		leftPanel = new FlxSprite(LEFT_X, PANEL_Y);
-		leftPanel.pixels = FrostPanel.skin(LEFT_W, PANEL_H, 22);
-		leftPanel.color = MD3Theme.surfaceContainer;
-		leftPanel.alpha = FrostPanel.cardAlpha(1.0);
-		add(leftPanel);
-		leftCap = new FlxText(ROW_X, PANEL_Y + 12, 0, '周目', 14);
-		leftCap.setFormat(Paths.font('vcr.ttf'), 14, MD3Theme.onSurfaceVariant);
-		leftCap.alpha = 0.9;
-		add(leftCap);
+		// ===== 右详情卡 =====
+		panelCard = new FlxSprite(panelX, panelY);
+		panelCard.pixels = FrostPanel.skin(panelW, panelH, 24);
+		panelCard.color = MD3Theme.surfaceContainer;
+		panelCard.alpha = 0;
+		add(panelCard);
 
-		// 右面板: 周目详情
-		rightPanel = new FlxSprite(RIGHT_X, PANEL_Y);
-		rightPanel.pixels = FrostPanel.skin(RIGHT_W, PANEL_H, 22);
-		rightPanel.color = MD3Theme.surfaceContainer;
-		rightPanel.alpha = FrostPanel.cardAlpha(1.0);
-		add(rightPanel);
-
-		rightTitle = new FlxText(RIGHT_X + 28, PANEL_Y + 14, RIGHT_W - 56, '', 24);
-		rightTitle.setFormat(Paths.font('vcr.ttf'), 24, MD3Theme.primary, flixel.text.FlxTextAlign.LEFT);
-		add(rightTitle);
-
-		headLine = new FlxSprite(RIGHT_X + 28, PANEL_Y + 50);
-		headLine.pixels = MD3Rounded.createBitmap(46, 3, 1);
-		headLine.color = MD3Theme.primary;
-		lineRect = FlxRect.get(0, 0, 46, 3);
-		headLine.clipRect = lineRect;
-		add(headLine);
-
-		weekNameText = new FlxText(RIGHT_X + 28, PANEL_Y + 72, RIGHT_W - 56, '', 16);
-		weekNameText.setFormat(Paths.font('vcr.ttf'), 16, MD3Theme.onSurfaceVariant);
+		weekNameText = new FlxText(panelX + 16, panelY + 26, panelW - 32, '', 26);
+		weekNameText.setFormat(Paths.font('vcr.ttf'), 26, MD3Theme.onSurface, flixel.text.FlxTextAlign.CENTER);
 		add(weekNameText);
 
-		trackText = new FlxText(RIGHT_X + 28, PANEL_Y + 118, RIGHT_W - 56, '', 20);
-		trackText.setFormat(Paths.font('vcr.ttf'), 20, MD3Theme.onSurface);
-		add(trackText);
+		weekCountText = new FlxText(panelX + 16, panelY + 64, panelW - 32, '', 13);
+		weekCountText.setFormat(Paths.font('vcr.ttf'), 13, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.CENTER);
+		add(weekCountText);
 
-		// 难度切换: < 难度名 > (圆形小按钮 + 居中文字)
-		diffBtnL = new FlxSprite(RIGHT_X + 28, PANEL_Y + 352);
-		diffBtnL.pixels = MD3Rounded.createBitmap(40, 40, 10);
-		diffBtnL.color = MD3Theme.primaryContainer;
-		add(diffBtnL);
-		var diffLText:FlxText = new FlxText(diffBtnL.x, diffBtnL.y + 9, 40, '<', 16);
-		diffLText.setFormat(Paths.font('vcr.ttf'), 16, MD3Theme.onPrimaryContainer, flixel.text.FlxTextAlign.CENTER);
+		divider = new FlxSprite(panelX + 26, panelY + 92).makeGraphic(Std.int(panelW - 52), 1, MD3Theme.outline);
+		divider.alpha = 0.32;
+		add(divider);
+
+		var diffLabel:FlxText = new FlxText(panelX + 16, panelY + 102, panelW - 32, '难度', 12);
+		diffLabel.setFormat(Paths.font('vcr.ttf'), 12, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.CENTER);
+		add(diffLabel);
+
+		diffChip = new FlxSprite(panelX + 40, panelY + 122);
+		diffChip.pixels = FrostPanel.skin(panelW - 80, 46, 15);
+		diffChip.color = MD3Theme.surfaceContainerHigh;
+		diffChip.alpha = FrostPanel.cardAlpha(1.0);
+		add(diffChip);
+
+		diffLBtn = new FlxSprite(panelX + 40, panelY + 122).makeGraphic(46, 46, 0x00000000);
+		add(diffLBtn);
+		diffRBtn = new FlxSprite(panelX + panelW - 86, panelY + 122).makeGraphic(46, 46, 0x00000000);
+		add(diffRBtn);
+
+		var diffLText:FlxText = new FlxText(panelX + 40, panelY + 133, 46, '<', 20);
+		diffLText.setFormat(Paths.font('vcr.ttf'), 20, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.CENTER);
 		add(diffLText);
-
-		diffText = new FlxText(RIGHT_X + 76, PANEL_Y + 361, RIGHT_W - 152, '', 20);
-		diffText.setFormat(Paths.font('vcr.ttf'), 20, MD3Theme.onSurface, flixel.text.FlxTextAlign.CENTER);
-		add(diffText);
-
-		diffBtnR = new FlxSprite(RIGHT_X + RIGHT_W - 68, PANEL_Y + 352);
-		diffBtnR.pixels = MD3Rounded.createBitmap(40, 40, 10);
-		diffBtnR.color = MD3Theme.primaryContainer;
-		add(diffBtnR);
-		var diffRText:FlxText = new FlxText(diffBtnR.x, diffBtnR.y + 9, 40, '>', 16);
-		diffRText.setFormat(Paths.font('vcr.ttf'), 16, MD3Theme.onPrimaryContainer, flixel.text.FlxTextAlign.CENTER);
+		var diffRText:FlxText = new FlxText(panelX + panelW - 86, panelY + 133, 46, '>', 20);
+		diffRText.setFormat(Paths.font('vcr.ttf'), 20, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.CENTER);
 		add(diffRText);
 
-		scoreText = new FlxText(RIGHT_X + 28, PANEL_Y + 412, RIGHT_W - 56, '', 18);
-		scoreText.setFormat(Paths.font('vcr.ttf'), 18, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.LEFT);
+		diffNameText = new FlxText(panelX + 96, panelY + 134, panelW - 192, '', 20);
+		diffNameText.setFormat(Paths.font('vcr.ttf'), 20, MD3Theme.onSurface, flixel.text.FlxTextAlign.CENTER);
+		add(diffNameText);
+
+		songCard = new FlxSprite(panelX + 16, panelY + 186);
+		songCard.pixels = FrostPanel.skin(panelW - 32, 246, 16);
+		songCard.color = MD3Theme.surfaceContainerHigh;
+		songCard.alpha = FrostPanel.cardAlpha(1.0);
+		add(songCard);
+
+		var songLabel:FlxText = new FlxText(panelX + 28, panelY + 196, panelW - 56, '曲目', 12);
+		songLabel.setFormat(Paths.font('vcr.ttf'), 12, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.LEFT);
+		add(songLabel);
+
+		songText = new FlxText(panelX + 28, panelY + 214, panelW - 56, '', 16);
+		songText.setFormat(Paths.font('vcr.ttf'), 16, MD3Theme.onSurface, flixel.text.FlxTextAlign.LEFT);
+		add(songText);
+
+		scoreText = new FlxText(panelX + 16, panelY + 444, panelW - 32, '', 16);
+		scoreText.setFormat(Paths.font('vcr.ttf'), 16, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.CENTER);
 		add(scoreText);
 
-		// 开始按钮
-		startBtn = new FlxSprite(RIGHT_X + 28, PANEL_Y + 470);
-		startBtn.pixels = FrostPanel.skin(RIGHT_W - 56, 60, 18);
+		startBtn = new FlxSprite(panelX + 16, panelY + 486);
+		startBtn.pixels = MD3Rounded.createBitmap(Std.int(panelW - 32), 64, 18);
 		startBtn.color = MD3Theme.primary;
 		add(startBtn);
-		startText = new FlxText(startBtn.x, startBtn.y + 18, RIGHT_W - 56, '开始游戏', 22);
-		startText.setFormat(Paths.font('vcr.ttf'), 22, MD3Theme.onPrimary, flixel.text.FlxTextAlign.CENTER);
+
+		startText = new FlxText(panelX + 16, panelY + 504, panelW - 32, '开始游戏', 24);
+		startText.setFormat(Paths.font('vcr.ttf'), 24, MD3Theme.onPrimary, flixel.text.FlxTextAlign.CENTER);
 		add(startText);
 
-		lockText = new FlxText(startBtn.x, startBtn.y + 20, RIGHT_W - 56, '', 20);
+		lockText = new FlxText(panelX + 16, panelY + 508, panelW - 32, '', 20);
 		lockText.setFormat(Paths.font('vcr.ttf'), 20, MD3Theme.onPrimaryContainer, flixel.text.FlxTextAlign.CENTER);
 		lockText.visible = false;
 		add(lockText);
 
-		// ===== 周目卡片 =====
+		// ===== 左下玩法调整入口(照选曲页) =====
+		changersBtn = new FlxSprite(36, FlxG.height - 70);
+		changersBtn.pixels = FrostPanel.skin(190, 44, 12);
+		changersBtn.color = MD3Theme.surfaceContainerHigh;
+		changersBtn.alpha = FrostPanel.cardAlpha(1.0);
+		add(changersBtn);
+		changersIcon = new FlxSprite(changersBtn.x + 12, changersBtn.y + 8);
+		changersIcon.pixels = MD3Rounded.createIconSliders(28, 3);
+		changersIcon.color = MD3Theme.onSurface;
+		add(changersIcon);
+		changersText = new FlxText(changersBtn.x + 48, changersBtn.y + 12, 0, '玩法调整', 16);
+		changersText.setFormat(Paths.font('vcr.ttf'), 16, MD3Theme.onSurface);
+		add(changersText);
+
+		// ===== 周目行 =====
 		var num:Int = 0;
 		for (i in 0...WeekData.weeksList.length)
 		{
@@ -190,20 +204,25 @@ class StoryMenuState extends MusicBeatState
 			{
 				loadedWeeks.push(weekFile);
 
-				var cy:Float = ROW_TOP + num * ROW_PITCH;
-				var card:FlxSprite = new FlxSprite(ROW_X, cy);
-				card.pixels = FrostPanel.skin(ROW_W, ROW_H, 14);
+				var cy:Float = listTop + num * (rowH + rowGap);
+				var card:FlxSprite = new FlxSprite(listX, cy);
+				card.pixels = FrostPanel.skin(rowW, rowH, 14);
 				card.color = MD3Theme.surfaceContainerHigh;
+				card.alpha = 0;
 				add(card);
 				rowCards.push(card);
 
-				var label:FlxText = new FlxText(ROW_X + 20, cy + 13, ROW_W - 120, (weekFile.storyName != null ? weekFile.storyName : WeekData.weeksList[i]), 18);
-				label.setFormat(Paths.font('vcr.ttf'), 18, MD3Theme.onSurface);
+				var label:FlxText = new FlxText(listX + 20, cy + 17, rowW - 260, (weekFile.storyName != null ? weekFile.storyName : WeekData.weeksList[i]), 20);
+				label.setFormat(Paths.font('vcr.ttf'), 20, MD3Theme.onSurface);
+				label.alpha = 0;
 				add(label);
+				// 超长周目名横向压缩(照选曲页做法), 避免文字溢出卡片
+				label.scale.set(Math.min(1, (rowW - 260) / Math.max(1, label.width)), 1);
 				rowLabels.push(label);
 
-				var lk:FlxText = new FlxText(ROW_X + ROW_W - 100, cy + 14, 84, '', 14);
+				var lk:FlxText = new FlxText(listX + rowW - 104, cy + 20, 88, '', 14);
 				lk.setFormat(Paths.font('vcr.ttf'), 14, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.RIGHT);
+				lk.alpha = 0;
 				add(lk);
 				rowLocks.push(lk);
 
@@ -219,36 +238,32 @@ class StoryMenuState extends MusicBeatState
 		changeWeek();
 		changeDifficulty();
 
-		#if mobile
-		addVirtualPad('LEFT_FULL', 'A_B_C');
-		#end
-
 		super.create();
 	}
 
 	override function update(elapsed:Float)
 	{
-		// ===== 入场动画(与设置页同款: 标题淡入/短线展开/行错峰/右栏淡入) =====
+		// ===== 入场动画(照设置页): 标题淡入 / 详情卡淡入 / 行错峰右滑 =====
 		if (titleK < 1)
 		{
 			titleK += (1 - titleK) * (1 - Math.exp(-elapsed * 15));
 			if (titleK > 0.995) titleK = 1;
 			titleText.alpha = titleK;
 		}
-		if (headK < 1)
+		if (panelK < 1)
 		{
-			headK += (1 - headK) * (1 - Math.exp(-elapsed * 13));
-			if (headK > 0.995) headK = 1;
-			lineRect.width = 46 * headK;
-			headLine.clipRect = lineRect;
-		}
-		if (rightK < 1)
-		{
-			rightK += (1 - rightK) * (1 - Math.exp(-elapsed * 14));
-			if (rightK > 0.995) rightK = 1;
-			rightTitle.alpha = rightK;
-			weekNameText.alpha = rightK;
-			trackText.alpha = rightK;
+			panelK += (1 - panelK) * (1 - Math.exp(-elapsed * 14));
+			if (panelK > 0.995) panelK = 1;
+			panelCard.alpha = FrostPanel.cardAlpha(0.92) * panelK;
+			weekNameText.alpha = panelK;
+			weekCountText.alpha = panelK * 0.85;
+			divider.alpha = 0.32 * panelK;
+			diffChip.alpha = FrostPanel.cardAlpha(1.0) * panelK;
+			diffNameText.alpha = panelK;
+			songCard.alpha = FrostPanel.cardAlpha(1.0) * panelK;
+			songText.alpha = panelK;
+			scoreText.alpha = panelK;
+			startText.alpha = panelK;
 		}
 		for (i in 0...rowCards.length)
 		{
@@ -265,7 +280,7 @@ class StoryMenuState extends MusicBeatState
 		}
 		layoutWeeks(elapsed);
 
-		// score 平滑
+		// 分数平滑
 		lerpScore = Math.floor(FlxMath.lerp(intendedScore, lerpScore, Math.exp(-elapsed * 30)));
 		if (Math.abs(intendedScore - lerpScore) < 10) lerpScore = intendedScore;
 		scoreText.text = '本周分数: ' + lerpScore;
@@ -290,12 +305,11 @@ class StoryMenuState extends MusicBeatState
 			else if (controls.UI_LEFT_P)
 				changeDifficulty(-1);
 
-			// 玩法调整入口(原版 C 键 / 虚拟按键 C 位)
-			if(FlxG.keys.justPressed.CONTROL #if mobile || virtualPad.getButton('buttonC').justPressed #end)
+			// 玩法调整入口(C 键; 手机点左下按钮)
+			if(FlxG.keys.justPressed.CONTROL)
 			{
 				persistentUpdate = false;
 				openSubState(new GameplayChangersSubstate());
-				#if mobile removeVirtualPad(); #end
 			}
 			else if(controls.RESET)
 			{
@@ -320,18 +334,15 @@ class StoryMenuState extends MusicBeatState
 		super.update(elapsed);
 	}
 
-	override function closeSubState() {
+	override function closeSubState()
+	{
 		persistentUpdate = true;
 		changeWeek();
+		changeDifficulty();
 		super.closeSubState();
-
-		#if mobile
-		removeVirtualPad();
-		addVirtualPad('LEFT_FULL', 'A_B_C');
-		#end
 	}
 
-	// ===== 周目卡片布局: 可视窗口内滑动 =====
+	// ===== 周目行布局: 可视窗口内平滑滑动 =====
 	function layoutWeeks(elapsed:Float):Void
 	{
 		if (loadedWeeks.length == 0) return;
@@ -352,27 +363,35 @@ class StoryMenuState extends MusicBeatState
 			if (!vis) continue;
 
 			var k:Float = rowK[i];
-			var targetY:Float = ROW_TOP + slot * ROW_PITCH;
-			card.y = FlxMath.lerp(targetY, card.y, Math.exp(-elapsed * 14));
-			rowLabels[i].y = card.y + 13;
-			rowLocks[i].y = card.y + 14;
+			var targetY:Float = listTop + slot * (rowH + rowGap);
+			card.y = FlxMath.lerp(targetY, card.y, Math.exp(-elapsed * 16));
+			rowLabels[i].y = card.y + 17;
+			rowLocks[i].y = card.y + 20;
 			var slide:Float = (1 - k) * 24;
 
 			var sel:Bool = (i == curWeek);
 			card.color = sel ? MD3Theme.primaryContainer : MD3Theme.surfaceContainerHigh;
 			card.alpha = (sel ? 1.0 : FrostPanel.cardAlpha(0.85)) * k;
-			card.x = ROW_X + slide;
-			rowLabels[i].x = ROW_X + 20 + slide;
-			rowLocks[i].x = ROW_X + ROW_W - 100 + slide;
-			rowLabels[i].alpha = (sel ? 1 : 0.75) * k;
+			card.x = listX + slide;
+			rowLabels[i].x = listX + 20 + slide;
+			rowLocks[i].x = listX + rowW - 104 + slide;
+			rowLabels[i].alpha = (sel ? 1 : 0.8) * k;
 			rowLabels[i].color = sel ? MD3Theme.onPrimaryContainer : MD3Theme.onSurface;
 
 			var locked:Bool = weekIsLocked(loadedWeeks[i].fileName);
 			rowLocks[i].text = locked ? '未解锁' : '';
+			rowLocks[i].alpha = 0.75 * k;
 		}
 	}
 
 	#if mobile
+	function hitRect(tx:Float, ty:Float, spr:FlxSprite, pad:Float = 6):Bool
+	{
+		if (spr == null || !spr.visible) return false;
+		return tx >= spr.x - pad && tx <= spr.x + spr.width + pad
+			&& ty >= spr.y - pad && ty <= spr.y + spr.height + pad;
+	}
+
 	function handleTouch():Void
 	{
 		for (touch in FlxG.touches.list)
@@ -386,8 +405,14 @@ class StoryMenuState extends MusicBeatState
 				MusicBeatState.switchState(new MainMenuState());
 				return;
 			}
-			if (hitRect(touch.x, touch.y, diffBtnL)) { changeDifficulty(-1); FlxG.sound.play(Paths.sound('scrollMenu')); return; }
-			if (hitRect(touch.x, touch.y, diffBtnR)) { changeDifficulty(1); FlxG.sound.play(Paths.sound('scrollMenu')); return; }
+			if (hitRect(touch.x, touch.y, diffLBtn)) { changeDifficulty(-1); FlxG.sound.play(Paths.sound('scrollMenu')); return; }
+			if (hitRect(touch.x, touch.y, diffRBtn)) { changeDifficulty(1); FlxG.sound.play(Paths.sound('scrollMenu')); return; }
+			if (hitRect(touch.x, touch.y, changersBtn))
+			{
+				persistentUpdate = false;
+				openSubState(new GameplayChangersSubstate());
+				return;
+			}
 			if (hitRect(touch.x, touch.y, startBtn))
 			{
 				if (!weekIsLocked(loadedWeeks[curWeek].fileName)) selectWeek();
@@ -416,13 +441,6 @@ class StoryMenuState extends MusicBeatState
 				}
 			}
 		}
-	}
-
-	function hitRect(tx:Float, ty:Float, spr:FlxSprite, pad:Float = 6):Bool
-	{
-		if (spr == null || !spr.visible) return false;
-		return tx >= spr.x - pad && tx <= spr.x + spr.width + pad
-			&& ty >= spr.y - pad && ty <= spr.y + spr.height + pad;
 	}
 	#end
 
@@ -491,7 +509,7 @@ class StoryMenuState extends MusicBeatState
 		WeekData.setDirectoryFromWeek(loadedWeeks[curWeek]);
 
 		var diff:String = Difficulty.getString(curDifficulty);
-		diffText.text = diff.toUpperCase();
+		diffNameText.text = diff.toUpperCase();
 		lastDifficultyName = diff;
 
 		#if !switch
@@ -511,7 +529,7 @@ class StoryMenuState extends MusicBeatState
 		var leWeek:WeekData = loadedWeeks[curWeek];
 		WeekData.setDirectoryFromWeek(leWeek);
 
-		rightTitle.text = leWeek.storyName;
+		weekNameText.text = leWeek.storyName;
 		PlayState.storyWeek = curWeek;
 
 		Difficulty.loadFromWeek();
@@ -547,13 +565,14 @@ class StoryMenuState extends MusicBeatState
 			stringThing.push(leWeek.songs[i][0]);
 		}
 
-		trackText.text = '';
+		songText.text = '';
 		for (i in 0...stringThing.length)
 		{
-			trackText.text += (i > 0 ? '\n' : '') + '♪  ' + stringThing[i].toUpperCase();
+			if (i > 0) songText.text += '\n';
+			songText.text += stringThing[i].toUpperCase();
 		}
 
-		weekNameText.text = '共 ' + stringThing.length + ' 首';
+		weekCountText.text = '共 ' + stringThing.length + ' 首';
 
 		#if !switch
 		intendedScore = Highscore.getWeekScore(loadedWeeks[curWeek].fileName, curDifficulty);
