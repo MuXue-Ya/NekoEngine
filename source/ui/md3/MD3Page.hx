@@ -109,26 +109,21 @@ class MD3Page
 		parent.add(shade);
 	}
 
-	/**
-	 * 氛围层: 顶部主色辉光 + 底部压暗。
-	 * 渲染优化: 两张渐变先合成一张 8px 宽竖条, 再横向拉伸 —— 全屏混合从两次减到一次。
-	 */
+	/** 氛围层: 顶部主色辉光 + 底部压暗(静态贴图, 零每帧开销) */
 	public static function ambient(parent:FlxState):Void
 	{
-		var h:Int = Std.int(FlxG.height);
-		var topH:Int = Std.int(FlxG.height * 0.55);
-		var botH:Int = Std.int(FlxG.height * 0.4) + 1;
+		var topGlow:FlxSprite = new FlxSprite(0, 0);
+		topGlow.pixels = MD3Rounded.createVerticalGradient(8, Std.int(FlxG.height * 0.55), MD3Theme.primary, 0.12, 0.0);
+		topGlow.origin.set(0, 0);
+		topGlow.scale.x = FlxG.width / 8.0;
+		topGlow.scrollFactor.set();
+		parent.add(topGlow);
 
-		var bd = new openfl.display.BitmapData(8, h, true, 0x00000000);
-		bd.draw(MD3Rounded.createVerticalGradient(8, topH, MD3Theme.primary, 0.12, 0.0));
-		var bot = MD3Rounded.createVerticalGradient(8, botH, 0x000000, 0.0, 0.22);
-		bd.draw(bot, new openfl.geom.Matrix(1, 0, 0, 1, 0, FlxG.height * 0.6));
-
-		var layer:FlxSprite = new FlxSprite(0, 0);
-		layer.pixels = bd;
-		layer.origin.set(0, 0);
-		layer.scale.x = FlxG.width / 8.0;
-		layer.scrollFactor.set();
-		parent.add(layer);
+		var botShade:FlxSprite = new FlxSprite(0, FlxG.height * 0.6);
+		botShade.pixels = MD3Rounded.createVerticalGradient(8, Std.int(FlxG.height * 0.4) + 1, 0x000000, 0.0, 0.22);
+		botShade.origin.set(0, 0);
+		botShade.scale.x = FlxG.width / 8.0;
+		botShade.scrollFactor.set();
+		parent.add(botShade);
 	}
 }

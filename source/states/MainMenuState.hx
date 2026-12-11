@@ -136,22 +136,19 @@ class MainMenuState extends MusicBeatState
 		var listH:Float = optionShit.length * cardH + (optionShit.length - 1) * gap;
 		var listY:Float = (FlxG.height - listH) / 2;
 
-		// 渲染优化: 同尺寸入口卡/图标底共用贴图
-		var cardBitmap = FrostPanel.skin(cardW, cardH, 16);
-		var iconBitmap = FrostPanel.skin(44, 44, 12);
 		for (i in 0...optionShit.length)
 		{
 			var cy:Float = listY + i * (cardH + gap);
 
 			var card:FlxSprite = new FlxSprite(listX, cy);
-			card.pixels = cardBitmap;
+			card.pixels = FrostPanel.skin(cardW, cardH, 16);
 			card.color = MD3Theme.surfaceContainer;
 			card.alpha = FrostPanel.cardAlpha(0.85);
 			add(card);
 			cards.push(card);
 
 			var iconBase:FlxSprite = new FlxSprite(listX + 10, cy + 10);
-			iconBase.pixels = iconBitmap;
+			iconBase.pixels = FrostPanel.skin(44, 44, 12);
 			iconBase.color = MD3Theme.primaryContainer;
 			add(iconBase);
 			iconBases.push(iconBase);
