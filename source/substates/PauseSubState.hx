@@ -20,7 +20,7 @@ import ui.md3.FrostPanel;
 /**
  * 暂停 (MD3 双面板, 与设置/选曲同一套版式):
  *   左=菜单列表(继续/重开/难度/打谱/设置/退出), 右=歌曲信息+计数+评分。
- * 统一版式: 左上页标题+主色短线, 右上"继续"药丸(子页在它左边多一个返回圆钮), 底部操作提示,
+ * 统一版式: 左上页标题+主色短线, 右上子页返回圆钮, 底部操作提示,
  *           行卡片 48 高/圆角 14/行距 58, 与设置页行卡片同规格。
  * 输入: 键盘 + 虚拟按键 + 触控(点行选中, 再点已选中=确认; 点右上按钮)。
  * 关键修复: 子状态内 sprites 默认仍渲染在 camGame(游戏相机,带滚动/缩放)上,
@@ -47,8 +47,6 @@ class PauseSubState extends MusicBeatSubstate
 	var badgeCard:FlxSprite;
 	var badgeText:FlxText;
 	var hintText:FlxText;
-	var continueBtn:FlxSprite;
-	var continueLabel:FlxText;
 	var backBtn:FlxSprite;
 	var backIcon:FlxSprite;
 
@@ -123,7 +121,7 @@ class PauseSubState extends MusicBeatSubstate
 		FlxTween.tween(bg, {alpha: FrostPanel.shadeAlpha(0.88)}, 0.25, {ease: FlxEase.quartOut});
 		MD3Page.ambient(this);
 
-		// ===== 统一页头: 标题 + 主色短线 + 右侧"继续"药丸(子页多一个返回圆钮) =====
+		// ===== 统一页头: 标题 + 主色短线 + 子页返回圆钮 =====
 		titleText = MD3Page.title(this, '已暂停');
 
 		var badgeX:Float = titleText.x + titleText.width + 18;
@@ -137,16 +135,8 @@ class PauseSubState extends MusicBeatSubstate
 		add(badgeText);
 		updateBadge();
 
-		continueBtn = new FlxSprite(FlxG.width - MD3Page.MARGIN - 104, MD3Page.BTN_TOP);
-		continueBtn.pixels = FrostPanel.skin(104, 44, 22);
-		continueBtn.color = MD3Theme.primaryContainer;
-		continueBtn.alpha = 0.92;
-		add(continueBtn);
-		continueLabel = new FlxText(continueBtn.x, continueBtn.y + 11, 104, '继续', 18);
-		continueLabel.setFormat(Paths.font('vcr.ttf'), 18, MD3Theme.onPrimaryContainer, flixel.text.FlxTextAlign.CENTER);
-		add(continueLabel);
-
-		var backPair = MD3Page.button(this, continueBtn.x - MD3Page.BTN_GAP - MD3Page.BTN, MD3Page.BTN_TOP, MD3Rounded.createBackArrow(28, 3));
+		// 右上只留子页返回圆钮(主列表的"继续"就在列表第一行, 不再重复放一个按钮)
+		var backPair = MD3Page.button(this, FlxG.width - MD3Page.MARGIN - MD3Page.BTN, MD3Page.BTN_TOP, MD3Rounded.createBackArrow(28, 3));
 		backBtn = backPair.bg;
 		backIcon = backPair.icon;
 
@@ -173,7 +163,7 @@ class PauseSubState extends MusicBeatSubstate
 		add(rightCap);
 		buildInfoPanel();
 
-		hintText = MD3Page.hint(this, '点行选中 · 再点确认 · 右上继续 · 返回键退出', FlxG.height - 44);
+		hintText = MD3Page.hint(this, '点行选中 · 再点确认 · 返回键退出', FlxG.height - 44);
 
 		// 谱面加载失败浮层(原版语义, 加在面板之上)
 		missingTextBG = new FlxSprite().makeGraphic(1, 1, FlxColor.BLACK);
@@ -691,7 +681,7 @@ class PauseSubState extends MusicBeatSubstate
 		}
 	}
 
-	// ===== 触控: 点行选中, 再点已选中=确认; 点右上"继续"/返回 =====
+	// ===== 触控: 点行选中, 再点已选中=确认; 子页点右上返回 =====
 	#if mobile
 	function hitRect(tx:Float, ty:Float, spr:FlxSprite, pad:Float = 6):Bool
 	{
@@ -706,12 +696,6 @@ class PauseSubState extends MusicBeatSubstate
 		{
 			if (!touch.justPressed) continue;
 
-			if (hitRect(touch.x, touch.y, continueBtn))
-			{
-				if (cantUnpause > 0) continue;
-				close();
-				return;
-			}
 			if (curPage != 0 && hitRect(touch.x, touch.y, backBtn))
 			{
 				onBack();
