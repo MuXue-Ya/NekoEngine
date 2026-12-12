@@ -55,13 +55,18 @@ class Song
 
 	private static function onLoadJson(songJson:Dynamic) // Convert old charts to newest format
 	{
-		if(songJson.gfVersion == null)
+		if (songJson == null) return;
+
+		// 事件文件(events.json)里没有 notes, 不能走下面的谱面字段修补
+		var hasNotes:Bool = Reflect.hasField(songJson, 'notes');
+
+		if(hasNotes && songJson.gfVersion == null)
 		{
 			songJson.gfVersion = songJson.player3;
-			songJson.player3 = null;
+			if (Reflect.hasField(songJson, 'player3')) songJson.player3 = null;
 		}
 
-		if(songJson.events == null)
+		if(hasNotes && songJson.events == null)
 		{
 			songJson.events = [];
 			for (secNum in 0...songJson.notes.length)
@@ -202,6 +207,12 @@ class Song
 
 	public static function parseJSONshit(rawJson:String):SwagSong
 	{
-		return cast Json.parse(rawJson).song;
+		var parsed:Dynamic = Json.parse(rawJson);
+		// Psych 0.7.x 谱面在 {"song": {...}} 外壳里; Psych 1.0.x 编辑器直接把 SONG 对象存到顶层.
+		// 只有 song 字段是对象时才拆外壳 —— 是字符串时它只是歌名, 拆了就会把歌名当谱面
+		// (hxcpp 上表现为 Invalid field:gfVersion).
+		if (parsed != null && Reflect.hasField(parsed, 'song') && !Std.isOfType(Reflect.field(parsed, 'song'), String))
+			parsed = Reflect.field(parsed, 'song');
+		return cast parsed;
 	}
 }
