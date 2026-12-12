@@ -85,11 +85,10 @@ class Compat104
 
 			if (index < 0)
 			{
-				switch (Type.typeof(groupOrArray))
-				{
-					case TClass(Array): groupOrArray.push(obj);
-					default: groupOrArray.add(obj);
-				}
+				if (Std.isOfType(groupOrArray, Array))
+					groupOrArray.push(obj);
+				else
+					groupOrArray.add(obj);
 			}
 			else groupOrArray.insert(index, obj);
 		});

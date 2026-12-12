@@ -1517,18 +1517,17 @@ class FunkinLua {
 		ShaderFunctions.implement(this);
 		DeprecatedFunctions.implement(this);
 		// 1.0.4 兼容层: 自动模式按脚本源码里有没有 1.0.4 专有调用来判断
-		var compat104Enabled:Bool = false;
-		switch (backend.ClientPrefs.data.compatMode)
+		var compatMode:String = backend.ClientPrefs.data.compatMode;
+		var compat104Enabled:Bool = (compatMode == '1.0.4');
+		if (compatMode != '0.7.3' && compatMode != '1.0.4')
 		{
-			case '1.0.4': compat104Enabled = true;
-			case '0.7.3': compat104Enabled = false;
-			default:
-				var srcText:String = scriptName;
-				if (FileSystem.exists(scriptName))
-				{
-					try srcText = File.getContent(scriptName) catch (e:Dynamic) {}
-				}
-				compat104Enabled = Compat104.sourceLooks104(srcText);
+			// '自动' (含未知值): 读脚本源码找 1.0.4 专有函数调用
+			var srcText:String = scriptName;
+			if (FileSystem.exists(scriptName))
+			{
+				try { srcText = File.getContent(scriptName); } catch (e:Dynamic) {}
+			}
+			compat104Enabled = Compat104.sourceLooks104(srcText);
 		}
 		Compat104.implement(this, compat104Enabled);
 		#if mobile MobileFunctions.implement(this); #end
