@@ -19,6 +19,9 @@ typedef SwagSong =
 	var gfVersion:String;
 	var stage:String;
 
+	@:optional var format:String;	// 'psych_v1' 等: Psych 1.0.x 谱面标记
+	@:optional var offset:Float;	// Psych 1.0.x 谱面偏移(毫秒)
+
 	@:optional var gameOverChar:String;
 	@:optional var gameOverSound:String;
 	@:optional var gameOverLoop:String;
@@ -80,6 +83,61 @@ class Song
 					else i++;
 				}
 			}
+		}
+
+		convertPsychV1(songJson);
+	}
+
+	/**
+		兼容 Psych Engine 1.0.x 保存的谱面(psych_v1):
+		1.0.x 存盘时音符已经归一化成"0-3=玩家 / 4-7=对手"(与分区无关),
+		而 0.7.3 系按"相对当前分区"读取, 这里逆变换回去, 否则对手小节左右会反。
+		顺便: sectionBeats 缺省补 4; 谱面自带 offset 时把音符/事件时间前移(等价 1.0.x 的 Conductor.offset)。
+		转换完删掉 format/offset 标记, 避免本引擎编辑器再存盘后二次转换。
+	**/
+	static function convertPsychV1(songJson:Dynamic):Void
+	{
+		var sections:Array<Dynamic> = songJson.notes;
+		if (sections == null) return;
+
+		var fmt:Dynamic = songJson.format;
+		var isPsychV1:Bool = (fmt != null && Std.isOfType(fmt, String) && (fmt:String).startsWith('psych_v1'));
+		var offset:Float = 0;
+		if (isPsychV1 && songJson.offset != null) offset = songJson.offset;
+
+		for (sec in sections)
+		{
+			if (sec == null) continue;
+			if (sec.sectionBeats == null || Math.isNaN(sec.sectionBeats))
+				sec.sectionBeats = 4;
+			if (!isPsychV1) continue;
+
+			var mustHit:Bool = (sec.mustHitSection == true);
+			var notes:Array<Dynamic> = sec.sectionNotes;
+			if (notes == null) continue;
+			for (note in notes)
+			{
+				if (note == null) continue;
+				var rawData:Int = Std.int(note[1]);
+				if (rawData < 0) continue;	// 老格式夹带的事件音符, 不动
+				var isPlayer:Bool = rawData < 4;
+				note[1] = (rawData % 4) + ((isPlayer == mustHit) ? 0 : 4);
+				if (offset != 0) note[0] = note[0] - offset;
+			}
+		}
+
+		var events:Array<Dynamic> = songJson.events;
+		if (isPsychV1 && offset != 0 && events != null)
+		{
+			for (event in events)
+				if (event != null) event[0] = event[0] - offset;
+		}
+
+		// 已经转成本引擎的原生写法, 去掉 1.0.x 标记, 防止编辑器存盘后再次逆变换
+		if (isPsychV1)
+		{
+			Reflect.deleteField(songJson, 'format');
+			Reflect.deleteField(songJson, 'offset');
 		}
 	}
 
