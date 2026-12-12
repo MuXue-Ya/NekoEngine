@@ -124,7 +124,7 @@ class AchievementsMenuState extends MusicBeatState
 		add(backIcon);
 
 		titleText = new FlxText(104, 18, 0, '成就', 24);
-		titleText.setFormat(Paths.font('vcr.ttf'), 24, MD3Theme.onSurface);
+		titleText.setFormat(Paths.font('zhongwen.ttf'), 24, MD3Theme.onSurface);
 		add(titleText);
 		titleLine = new FlxSprite(106, 52);
 		titleLine.pixels = MD3Rounded.createBitmap(34, 3, 1);
@@ -135,7 +135,7 @@ class AchievementsMenuState extends MusicBeatState
 		var unlockedN:Int = 0;
 		for (o in options) if (o.unlocked) unlockedN++;
 		hintText = new FlxText(104, 62, 0, '共 ' + options.length + ' 个 · 已解锁 ' + unlockedN + ' · 上下滑动切换', 12);
-		hintText.setFormat(Paths.font('vcr.ttf'), 12, MD3Theme.onSurfaceVariant);
+		hintText.setFormat(Paths.font('zhongwen.ttf'), 12, MD3Theme.onSurfaceVariant);
 		hintText.alpha = 0.8;
 		add(hintText);
 
@@ -172,13 +172,13 @@ class AchievementsMenuState extends MusicBeatState
 			rowBar.push(bar);
 
 			var nameT:FlxText = new FlxText(listX + 34, cy + 8, rowW - 200, opt.displayName, 20);
-			nameT.setFormat(Paths.font('vcr.ttf'), 20, opt.unlocked ? MD3Theme.onSurface : MD3Theme.onSurfaceVariant);
+			nameT.setFormat(Paths.font('zhongwen.ttf'), 20, opt.unlocked ? MD3Theme.onSurface : MD3Theme.onSurfaceVariant);
 			nameT.visible = nameT.active = false;
 			add(nameT);
 			rowName.push(nameT);
 
 			var statusT:FlxText = new FlxText(listX + rowW - 224, cy + 19, 200, statusText(opt), 12);
-			statusT.setFormat(Paths.font('vcr.ttf'), 12, opt.unlocked ? MD3Theme.primary : MD3Theme.onSurfaceVariant, RIGHT);
+			statusT.setFormat(Paths.font('zhongwen.ttf'), 12, opt.unlocked ? MD3Theme.primary : MD3Theme.onSurfaceVariant, RIGHT);
 			statusT.visible = statusT.active = false;
 			add(statusT);
 			rowStatus.push(statusT);
@@ -193,7 +193,7 @@ class AchievementsMenuState extends MusicBeatState
 		panelSprites.push(panelCard);
 
 		detailName = new FlxText(panelX + 16, panelY + 26, panelW - 32, '', 24);
-		detailName.setFormat(Paths.font('vcr.ttf'), 24, MD3Theme.onSurface, CENTER);
+		detailName.setFormat(Paths.font('zhongwen.ttf'), 24, MD3Theme.onSurface, CENTER);
 		add(detailName);
 
 		panelDivider = new FlxSprite(panelX + 26, panelY + 92).makeGraphic(Std.int(panelW - 52), 1, MD3Theme.outline);
@@ -201,22 +201,22 @@ class AchievementsMenuState extends MusicBeatState
 		add(panelDivider);
 
 		var descLabel:FlxText = new FlxText(panelX + 16, panelY + 104, panelW - 32, '说明', 12);
-		descLabel.setFormat(Paths.font('vcr.ttf'), 12, MD3Theme.onSurfaceVariant, CENTER);
+		descLabel.setFormat(Paths.font('zhongwen.ttf'), 12, MD3Theme.onSurfaceVariant, CENTER);
 		add(descLabel);
 		panelTexts.push(descLabel);
 
 		detailDesc = new FlxText(panelX + 26, panelY + 128, panelW - 52, '', 15);
-		detailDesc.setFormat(Paths.font('vcr.ttf'), 15, MD3Theme.onSurface, CENTER);
+		detailDesc.setFormat(Paths.font('zhongwen.ttf'), 15, MD3Theme.onSurface, CENTER);
 		detailDesc.wordWrap = true;
 		add(detailDesc);
 
 		progressLabel = new FlxText(panelX + 40, panelY + 248, 120, '进度', 12);
-		progressLabel.setFormat(Paths.font('vcr.ttf'), 12, MD3Theme.onSurfaceVariant);
+		progressLabel.setFormat(Paths.font('zhongwen.ttf'), 12, MD3Theme.onSurfaceVariant);
 		add(progressLabel);
 		panelTexts.push(progressLabel);
 
 		progressValue = new FlxText(panelX + 40, panelY + 246, barW, '', 13);
-		progressValue.setFormat(Paths.font('vcr.ttf'), 13, MD3Theme.onSurface, RIGHT);
+		progressValue.setFormat(Paths.font('zhongwen.ttf'), 13, MD3Theme.onSurface, RIGHT);
 		add(progressValue);
 
 		barTrack = new FlxSprite(panelX + 40, panelY + 272);
@@ -234,7 +234,7 @@ class AchievementsMenuState extends MusicBeatState
 		panelSprites.push(barFill);
 
 		tipText = new FlxText(panelX + 16, panelY + 462, panelW - 32, 'R 键 / 下方按钮 = 重置进度', 11);
-		tipText.setFormat(Paths.font('vcr.ttf'), 11, MD3Theme.onSurfaceVariant, CENTER);
+		tipText.setFormat(Paths.font('zhongwen.ttf'), 11, MD3Theme.onSurfaceVariant, CENTER);
 		tipText.alpha = 0.55;
 		add(tipText);
 		panelTexts.push(tipText);
@@ -246,7 +246,7 @@ class AchievementsMenuState extends MusicBeatState
 		panelSprites.push(resetBtn);
 
 		resetText = new FlxText(resetBtn.x, resetBtn.y + 20, panelW - 32, '重置进度', 20);
-		resetText.setFormat(Paths.font('vcr.ttf'), 20, MD3Theme.onSurface, CENTER);
+		resetText.setFormat(Paths.font('zhongwen.ttf'), 20, MD3Theme.onSurface, CENTER);
 		add(resetText);
 		panelTexts.push(resetText);
 
@@ -587,7 +587,7 @@ class ResetAchievementSubstate extends MusicBeatSubstate
 		add(card);
 
 		var title:FlxText = new FlxText(cx, cy + 28, cardW, '重置成就', 24);
-		title.setFormat(Paths.font('vcr.ttf'), 24, MD3Theme.onSurface, CENTER);
+		title.setFormat(Paths.font('zhongwen.ttf'), 24, MD3Theme.onSurface, CENTER);
 		title.alpha = 0;
 		title.scrollFactor.set();
 		add(title);
@@ -595,13 +595,13 @@ class ResetAchievementSubstate extends MusicBeatSubstate
 		var state:AchievementsMenuState = cast FlxG.state;
 		var achName:String = (state != null && state.options.length > 0) ? state.options[state.curSelected].displayName : '';
 		var nameT:FlxText = new FlxText(cx + 24, cy + 84, cardW - 48, achName, 20);
-		nameT.setFormat(Paths.font('vcr.ttf'), 20, MD3Theme.primary, CENTER);
+		nameT.setFormat(Paths.font('zhongwen.ttf'), 20, MD3Theme.primary, CENTER);
 		nameT.alpha = 0;
 		nameT.scrollFactor.set();
 		add(nameT);
 
 		var ask:FlxText = new FlxText(cx + 24, cy + 122, cardW - 48, '确定要清空这个成就的进度吗？\n此操作不可恢复。', 14);
-		ask.setFormat(Paths.font('vcr.ttf'), 14, MD3Theme.onSurfaceVariant, CENTER);
+		ask.setFormat(Paths.font('zhongwen.ttf'), 14, MD3Theme.onSurfaceVariant, CENTER);
 		ask.alpha = 0;
 		ask.scrollFactor.set();
 		add(ask);
@@ -620,7 +620,7 @@ class ResetAchievementSubstate extends MusicBeatSubstate
 		noBtn.scrollFactor.set();
 		add(noBtn);
 		noText = new FlxText(noBtn.x, noBtn.y + 16, btnW, '取消', 20);
-		noText.setFormat(Paths.font('vcr.ttf'), 20, MD3Theme.onSurface, CENTER);
+		noText.setFormat(Paths.font('zhongwen.ttf'), 20, MD3Theme.onSurface, CENTER);
 		noText.alpha = 0;
 		noText.scrollFactor.set();
 		add(noText);
@@ -632,7 +632,7 @@ class ResetAchievementSubstate extends MusicBeatSubstate
 		yesBtn.scrollFactor.set();
 		add(yesBtn);
 		yesText = new FlxText(yesBtn.x, yesBtn.y + 16, btnW, '重置', 20);
-		yesText.setFormat(Paths.font('vcr.ttf'), 20, MD3Theme.onPrimary, CENTER);
+		yesText.setFormat(Paths.font('zhongwen.ttf'), 20, MD3Theme.onPrimary, CENTER);
 		yesText.alpha = 0;
 		yesText.scrollFactor.set();
 		add(yesText);

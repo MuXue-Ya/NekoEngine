@@ -162,7 +162,7 @@ class CreditsState extends MusicBeatState
 		add(backIcon);
 
 		titleText = new FlxText(104, 18, 0, '制作组', 24);
-		titleText.setFormat(Paths.font('vcr.ttf'), 24, MD3Theme.onSurface);
+		titleText.setFormat(Paths.font('zhongwen.ttf'), 24, MD3Theme.onSurface);
 		add(titleText);
 		titleLine = new FlxSprite(106, 52);
 		titleLine.pixels = MD3Rounded.createBitmap(34, 3, 1);
@@ -170,7 +170,7 @@ class CreditsState extends MusicBeatState
 		titleLine.alpha = 0.8;
 		add(titleLine);
 		hintText = new FlxText(104, 62, 0, '', 12);
-		hintText.setFormat(Paths.font('vcr.ttf'), 12, MD3Theme.onSurfaceVariant);
+		hintText.setFormat(Paths.font('zhongwen.ttf'), 12, MD3Theme.onSurfaceVariant);
 		hintText.alpha = 0.8;
 		hintText.text = '共 ' + countEntries() + ' 人 · 上下滑动选人, 再点一次打开主页';
 		add(hintText);
@@ -210,14 +210,14 @@ class CreditsState extends MusicBeatState
 			rowBar.push(bar);
 
 			var nameT:FlxText = new FlxText(listX + 34, cy + (header ? 18 : 8), rowW - 120, e[0], header ? 15 : 20);
-			nameT.setFormat(Paths.font('vcr.ttf'), header ? 15 : 20,
+			nameT.setFormat(Paths.font('zhongwen.ttf'), header ? 15 : 20,
 				header ? MD3Theme.primary : MD3Theme.onSurface);
 			nameT.visible = nameT.active = false;
 			add(nameT);
 			nameTexts.push(nameT);
 
 			var subT:FlxText = new FlxText(listX + 34, cy + 31, rowW - 120, '', 11);
-			subT.setFormat(Paths.font('vcr.ttf'), 11, MD3Theme.onSurfaceVariant);
+			subT.setFormat(Paths.font('zhongwen.ttf'), 11, MD3Theme.onSurfaceVariant);
 			subT.visible = subT.active = false;
 			if (!header)
 			{
@@ -238,7 +238,7 @@ class CreditsState extends MusicBeatState
 		panelSprites.push(panelCard);
 
 		detailName = new FlxText(panelX + 16, panelY + 26, panelW - 32, '', 26);
-		detailName.setFormat(Paths.font('vcr.ttf'), 26, MD3Theme.onSurface, CENTER);
+		detailName.setFormat(Paths.font('zhongwen.ttf'), 26, MD3Theme.onSurface, CENTER);
 		add(detailName);
 
 		panelDivider = new FlxSprite(panelX + 26, panelY + 92).makeGraphic(Std.int(panelW - 52), 1, MD3Theme.outline);
@@ -246,22 +246,22 @@ class CreditsState extends MusicBeatState
 		add(panelDivider);
 
 		var roleLabel:FlxText = new FlxText(panelX + 16, panelY + 104, panelW - 32, '职责', 12);
-		roleLabel.setFormat(Paths.font('vcr.ttf'), 12, MD3Theme.onSurfaceVariant, CENTER);
+		roleLabel.setFormat(Paths.font('zhongwen.ttf'), 12, MD3Theme.onSurfaceVariant, CENTER);
 		add(roleLabel);
 		panelTexts.push(roleLabel);
 
 		detailRole = new FlxText(panelX + 26, panelY + 128, panelW - 52, '', 15);
-		detailRole.setFormat(Paths.font('vcr.ttf'), 15, MD3Theme.onSurface, CENTER);
+		detailRole.setFormat(Paths.font('zhongwen.ttf'), 15, MD3Theme.onSurface, CENTER);
 		detailRole.wordWrap = true;
 		add(detailRole);
 
 		detailLink = new FlxText(panelX + 26, panelY + 300, panelW - 52, '', 11);
-		detailLink.setFormat(Paths.font('vcr.ttf'), 11, MD3Theme.primary, CENTER);
+		detailLink.setFormat(Paths.font('zhongwen.ttf'), 11, MD3Theme.primary, CENTER);
 		detailLink.wordWrap = true;
 		add(detailLink);
 
 		tipText = new FlxText(panelX + 16, panelY + 462, panelW - 32, '回车 / 再点一次 = 打开链接', 11);
-		tipText.setFormat(Paths.font('vcr.ttf'), 11, MD3Theme.onSurfaceVariant, CENTER);
+		tipText.setFormat(Paths.font('zhongwen.ttf'), 11, MD3Theme.onSurfaceVariant, CENTER);
 		tipText.alpha = 0.55;
 		add(tipText);
 		panelTexts.push(tipText);
@@ -273,7 +273,7 @@ class CreditsState extends MusicBeatState
 		panelSprites.push(openBtn);
 
 		openText = new FlxText(openBtn.x, openBtn.y + 18, panelW - 32, '打开主页', 22);
-		openText.setFormat(Paths.font('vcr.ttf'), 22, MD3Theme.onPrimary, CENTER);
+		openText.setFormat(Paths.font('zhongwen.ttf'), 22, MD3Theme.onPrimary, CENTER);
 		add(openText);
 		panelTexts.push(openText);
 

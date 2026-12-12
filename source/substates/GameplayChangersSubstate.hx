@@ -176,7 +176,7 @@ class GameplayChangersSubstate extends MusicBeatSubstate
 			rowCards.push(card);
 
 			var label:FlxText = new FlxText(60, cy + 13, 0, getLabel(opt.name), 20);
-			label.setFormat(Paths.font('vcr.ttf'), 20, MD3Theme.onSurface);
+			label.setFormat(Paths.font('zhongwen.ttf'), 20, MD3Theme.onSurface);
 			add(label);
 			rowLabels.push(label);
 
@@ -199,7 +199,7 @@ class GameplayChangersSubstate extends MusicBeatSubstate
 			{
 				rowSwitches.push(null);	// 平行数组占位: 保证 rowSwitches[i] 与 optionsArray[i] 严格对应(修复开关视觉错刷)
 				var valT:FlxText = new FlxText(880, cy + 13, 270, '', 18);
-				valT.setFormat(Paths.font('vcr.ttf'), 18, MD3Theme.onSurfaceVariant, RIGHT);
+				valT.setFormat(Paths.font('zhongwen.ttf'), 18, MD3Theme.onSurfaceVariant, RIGHT);
 				add(valT);
 				rowValues.push(valT);
 
@@ -208,7 +208,7 @@ class GameplayChangersSubstate extends MusicBeatSubstate
 				decL.color = MD3Theme.primaryContainer;
 				add(decL);
 				var decLText:FlxText = new FlxText(0, 0, 0, '<', 14);
-				decLText.setFormat(Paths.font('vcr.ttf'), 14, MD3Theme.onPrimaryContainer, CENTER);
+				decLText.setFormat(Paths.font('zhongwen.ttf'), 14, MD3Theme.onPrimaryContainer, CENTER);
 				decLText.setPosition(decL.x + (32 - decLText.width) / 2, decL.y + 8);
 				add(decLText);
 				rowDecL.push(decL);
@@ -218,7 +218,7 @@ class GameplayChangersSubstate extends MusicBeatSubstate
 				decR.color = MD3Theme.primaryContainer;
 				add(decR);
 				var decRText:FlxText = new FlxText(0, 0, 0, '>', 14);
-				decRText.setFormat(Paths.font('vcr.ttf'), 14, MD3Theme.onPrimaryContainer, CENTER);
+				decRText.setFormat(Paths.font('zhongwen.ttf'), 14, MD3Theme.onPrimaryContainer, CENTER);
 				decRText.setPosition(decR.x + (32 - decRText.width) / 2, decR.y + 8);
 				add(decRText);
 				rowDecR.push(decR);
@@ -240,7 +240,7 @@ class GameplayChangersSubstate extends MusicBeatSubstate
 			add(dbgDot);
 
 			dbgText = new FlxText(0, 688, FlxG.width, '', 16);
-			dbgText.setFormat(Paths.font('vcr.ttf'), 16, 0xFFFF4D6A, CENTER);
+			dbgText.setFormat(Paths.font('zhongwen.ttf'), 16, 0xFFFF4D6A, CENTER);
 			dbgText.visible = false;
 			add(dbgText);
 		}

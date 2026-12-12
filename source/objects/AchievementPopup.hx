@@ -101,7 +101,7 @@ class AchievementPopup extends openfl.display.Sprite {
 	function drawLine(str:String, x:Float, y:Float, size:Int, color:Int, maxW:Float):Void
 	{
 		var t:FlxText = new FlxText(0, 0, 0, str, size);
-		t.setFormat(Paths.font('vcr.ttf'), size, color, LEFT);
+		t.setFormat(Paths.font('zhongwen.ttf'), size, color, LEFT);
 		t.text = str;
 		t.updateHitbox();
 		if(t.graphic == null || t.graphic.bitmap == null) return;

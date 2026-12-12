@@ -25,7 +25,7 @@ class FlashingState extends MusicBeatState
 			Press B to ignore this message.\n
 			You've been warned!",
 			32);
-		warnText.setFormat(Paths.font("vcr.ttf"), 32, FlxColor.WHITE, CENTER);
+		warnText.setFormat(Paths.font("zhongwen.ttf"), 32, FlxColor.WHITE, CENTER);
 		warnText.screenCenter(Y);
 		add(warnText);
 		

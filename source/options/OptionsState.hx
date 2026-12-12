@@ -190,7 +190,7 @@ class OptionsState extends MusicBeatState
 
 		// 左面板底部版本信息(与主菜单左下角呼应, 填充导航卡留白)
 		var verText:FlxText = new FlxText(leftX + 24, panelY + panelH - 32, leftW - 48, 'YukiEngine v0.01', 13);
-		verText.setFormat(Paths.font("vcr.ttf"), 13, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.LEFT);
+		verText.setFormat(Paths.font("zhongwen.ttf"), 13, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.LEFT);
 		verText.alpha = 0.55;
 		add(verText);
 
@@ -216,7 +216,7 @@ class OptionsState extends MusicBeatState
 		for (i in 0...allCats.length)
 		{
 			var label:FlxText = new FlxText(leftX + 58, 0, leftW - 78, (isSpecial(allCats[i]) ? allCats[i] + "  ›" : allCats[i]), 21);
-			label.setFormat(Paths.font("vcr.ttf"), 21, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.LEFT);
+			label.setFormat(Paths.font("zhongwen.ttf"), 21, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.LEFT);
 			label.ID = i;
 			catTexts.add(label);
 		}
@@ -229,7 +229,7 @@ class OptionsState extends MusicBeatState
 		add(rightCard);
 
 		rightTitle = new FlxText(rightX + 28, panelY + 14, 0, inlineCats[0], 24);
-		rightTitle.setFormat(Paths.font("vcr.ttf"), 24, MD3Theme.primary, flixel.text.FlxTextAlign.LEFT);
+		rightTitle.setFormat(Paths.font("zhongwen.ttf"), 24, MD3Theme.primary, flixel.text.FlxTextAlign.LEFT);
 		add(rightTitle);
 
 		// 标题下的强调线(切换时从 0 展开) + 行末计数
@@ -241,7 +241,7 @@ class OptionsState extends MusicBeatState
 		add(headLine);
 
 		catCount = new FlxText(rightX + 28, panelY + 40, FlxG.width - rightX - 36 - 56, "", 15);
-		catCount.setFormat(Paths.font("vcr.ttf"), 15, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.RIGHT);
+		catCount.setFormat(Paths.font("zhongwen.ttf"), 15, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.RIGHT);
 		catCount.alpha = 0.8;
 		add(catCount);
 
@@ -260,7 +260,7 @@ class OptionsState extends MusicBeatState
 
 		// 说明区: 左侧引号条 + 文字(替代原来的实色方框)
 		descText = new FlxText(rightX + 52, panelY + panelH - 124, FlxG.width - rightX - 36 - 92, "", 18);
-		descText.setFormat(Paths.font("vcr.ttf"), 18, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.LEFT);
+		descText.setFormat(Paths.font("zhongwen.ttf"), 18, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.LEFT);
 		add(descText);
 		descBar = new FlxSprite(rightX + 34, panelY + panelH - 120);
 		descBar.pixels = MD3Rounded.createBitmap(3, 140, 1);
@@ -663,7 +663,7 @@ class OptionsState extends MusicBeatState
 				sliders[i] = sl;
 				grpWidgets.add(sl);
 				var vTxt = new FlxText(widgetRight - 130, 0, 110, "", 18);
-				vTxt.setFormat(Paths.font("vcr.ttf"), 18, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.RIGHT);
+				vTxt.setFormat(Paths.font("zhongwen.ttf"), 18, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.RIGHT);
 				vTxt.alpha = 0;
 				valueTexts[i] = vTxt;
 				grpWidgets.add(vTxt);
@@ -671,7 +671,7 @@ class OptionsState extends MusicBeatState
 			else
 			{
 				var vTxt = new FlxText(widgetRight - 220, 0, 210, "", 18);
-				vTxt.setFormat(Paths.font("vcr.ttf"), 18, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.RIGHT);
+				vTxt.setFormat(Paths.font("zhongwen.ttf"), 18, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.RIGHT);
 				vTxt.alpha = 0;
 				valueTexts[i] = vTxt;
 				grpWidgets.add(vTxt);

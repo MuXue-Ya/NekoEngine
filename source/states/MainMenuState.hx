@@ -100,21 +100,21 @@ class MainMenuState extends MusicBeatState
 		add(ears);
 
 		var titleText:FlxText = new FlxText(48, 140, 0, 'YukiEngine', 52);
-		titleText.setFormat(Paths.font('vcr.ttf'), 52, MD3Theme.onSurface);
+		titleText.setFormat(Paths.font('zhongwen.ttf'), 52, MD3Theme.onSurface);
 		add(titleText);
 
 		var subText:FlxText = new FlxText(48, 208, 0, 'YukiEngine v0.01  |  Psych Engine ' + psychEngineVersion, 16);
-		subText.setFormat(Paths.font('vcr.ttf'), 16, MD3Theme.onSurfaceVariant);
+		subText.setFormat(Paths.font('zhongwen.ttf'), 16, MD3Theme.onSurfaceVariant);
 		add(subText);
 
 		var fnfVer:FlxText = new FlxText(48, FlxG.height - 30, 0, "Friday Night Funkin' v0.2.8", 14);
-		fnfVer.setFormat(Paths.font('vcr.ttf'), 14, MD3Theme.onSurfaceVariant);
+		fnfVer.setFormat(Paths.font('zhongwen.ttf'), 14, MD3Theme.onSurfaceVariant);
 		fnfVer.scrollFactor.set();
 		add(fnfVer);
 
 		// 捐赠(决策点3A): 左下角小字按钮, 不占主列表
 		donateText = new FlxText(48, FlxG.height - 58, 0, '支持作者', 16);
-		donateText.setFormat(Paths.font('vcr.ttf'), 16, MD3Theme.primary);
+		donateText.setFormat(Paths.font('zhongwen.ttf'), 16, MD3Theme.primary);
 		donateText.scrollFactor.set();
 		add(donateText);
 
@@ -162,7 +162,7 @@ class MainMenuState extends MusicBeatState
 			var nameStr:String = optionNames.get(optionShit[i]);
 			if (nameStr == null) nameStr = optionShit[i];
 			var nameT:FlxText = new FlxText(listX + 70, cy + (cardH - 26) / 2, 0, nameStr, 22);
-			nameT.setFormat(Paths.font('vcr.ttf'), 22, MD3Theme.onSurface);
+			nameT.setFormat(Paths.font('zhongwen.ttf'), 22, MD3Theme.onSurface);
 			add(nameT);
 			nameTexts.push(nameT);
 

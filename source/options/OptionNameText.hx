@@ -24,7 +24,7 @@ class OptionNameText extends FlxText
 		super(x, y, 0, text, size);
 		startPosition.x = x;
 		startPosition.y = y;
-		setFormat(Paths.font("vcr.ttf"), size, flixel.util.FlxColor.WHITE, LEFT, flixel.text.FlxTextBorderStyle.OUTLINE, flixel.util.FlxColor.BLACK);
+		setFormat(Paths.font("zhongwen.ttf"), size, flixel.util.FlxColor.WHITE, LEFT, flixel.text.FlxTextBorderStyle.OUTLINE, flixel.util.FlxColor.BLACK);
 		borderSize = 2;
 	}
 

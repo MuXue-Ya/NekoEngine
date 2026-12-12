@@ -272,7 +272,7 @@ class TitleState extends MusicBeatState
 		add(startPill);
 
 		startLabel = new FlxText(startPill.x, startPill.y + 19, 280, '点击屏幕开始', 22);
-		startLabel.setFormat(Paths.font('vcr.ttf'), 22, MD3Theme.onPrimary, flixel.text.FlxTextAlign.CENTER);
+		startLabel.setFormat(Paths.font('zhongwen.ttf'), 22, MD3Theme.onPrimary, flixel.text.FlxTextAlign.CENTER);
 		add(startLabel);
 
 		var logo:FlxSprite = new FlxSprite().loadGraphic(Paths.image('logo'));

@@ -131,7 +131,7 @@ class PauseSubState extends MusicBeatSubstate
 		badgeCard.alpha = 0.92;
 		add(badgeCard);
 		badgeText = new FlxText(badgeX, 22, 96, '', 14);
-		badgeText.setFormat(Paths.font('vcr.ttf'), 14, MD3Theme.onPrimaryContainer, flixel.text.FlxTextAlign.CENTER);
+		badgeText.setFormat(Paths.font('zhongwen.ttf'), 14, MD3Theme.onPrimaryContainer, flixel.text.FlxTextAlign.CENTER);
 		add(badgeText);
 		updateBadge();
 
@@ -147,7 +147,7 @@ class PauseSubState extends MusicBeatSubstate
 		leftPanel.alpha = FrostPanel.cardAlpha(1.0);
 		add(leftPanel);
 		var leftCap:FlxText = new FlxText(ROW_X, PANEL_Y + 12, 0, '菜单', 14);
-		leftCap.setFormat(Paths.font('vcr.ttf'), 14, MD3Theme.onSurfaceVariant);
+		leftCap.setFormat(Paths.font('zhongwen.ttf'), 14, MD3Theme.onSurfaceVariant);
 		leftCap.alpha = 0.9;
 		add(leftCap);
 
@@ -158,7 +158,7 @@ class PauseSubState extends MusicBeatSubstate
 		rightPanel.alpha = FrostPanel.cardAlpha(1.0);
 		add(rightPanel);
 		var rightCap:FlxText = new FlxText(RIGHT_X + 20, PANEL_Y + 12, 0, '歌曲信息', 14);
-		rightCap.setFormat(Paths.font('vcr.ttf'), 14, MD3Theme.onSurfaceVariant);
+		rightCap.setFormat(Paths.font('zhongwen.ttf'), 14, MD3Theme.onSurfaceVariant);
 		rightCap.alpha = 0.9;
 		add(rightCap);
 		buildInfoPanel();
@@ -174,7 +174,7 @@ class PauseSubState extends MusicBeatSubstate
 		add(missingTextBG);
 
 		missingText = new FlxText(50, 0, FlxG.width - 100, '', 24);
-		missingText.setFormat(Paths.font("vcr.ttf"), 24, FlxColor.WHITE, CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+		missingText.setFormat(Paths.font("zhongwen.ttf"), 24, FlxColor.WHITE, CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 		missingText.scrollFactor.set();
 		missingText.visible = false;
 		add(missingText);
@@ -558,7 +558,7 @@ class PauseSubState extends MusicBeatSubstate
 			// 难度子页: 原始难度名 + 返回; 其余页: labelOf 中文
 			var labelText:String = (curPage == 1 && key != 'BACK') ? key : labelOf(key);
 			var label:FlxText = new FlxText(ROW_X + 20, cy + 13, ROW_W - 160, labelText, 18);
-			label.setFormat(Paths.font('vcr.ttf'), 18, MD3Theme.onSurface);
+			label.setFormat(Paths.font('zhongwen.ttf'), 18, MD3Theme.onSurface);
 			add(label);
 			allRowMembers.push(label);
 			rowLabels.push(label);
@@ -579,7 +579,7 @@ class PauseSubState extends MusicBeatSubstate
 				skipRowIdx = i;
 				rowSwitches.push(null);
 				var valT:FlxText = new FlxText(240, cy + 13, 200, '', 16);
-				valT.setFormat(Paths.font('vcr.ttf'), 16, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.RIGHT);
+				valT.setFormat(Paths.font('zhongwen.ttf'), 16, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.RIGHT);
 				add(valT);
 				allRowMembers.push(valT);
 				rowValues.push(valT);
@@ -591,7 +591,7 @@ class PauseSubState extends MusicBeatSubstate
 				allRowMembers.push(decL);
 				rowDecL.push(decL);
 				var decLText:FlxText = new FlxText(0, 0, 0, '<', 14);
-				decLText.setFormat(Paths.font('vcr.ttf'), 14, MD3Theme.onPrimaryContainer, CENTER);
+				decLText.setFormat(Paths.font('zhongwen.ttf'), 14, MD3Theme.onPrimaryContainer, CENTER);
 				decLText.setPosition(decL.x + (32 - decLText.width) / 2, decL.y + 7);
 				add(decLText);
 				allRowMembers.push(decLText);
@@ -603,7 +603,7 @@ class PauseSubState extends MusicBeatSubstate
 				allRowMembers.push(decR);
 				rowDecR.push(decR);
 				var decRText:FlxText = new FlxText(0, 0, 0, '>', 14);
-				decRText.setFormat(Paths.font('vcr.ttf'), 14, MD3Theme.onPrimaryContainer, CENTER);
+				decRText.setFormat(Paths.font('zhongwen.ttf'), 14, MD3Theme.onPrimaryContainer, CENTER);
 				decRText.setPosition(decR.x + (32 - decRText.width) / 2, decR.y + 7);
 				add(decRText);
 				allRowMembers.push(decRText);
@@ -633,11 +633,11 @@ class PauseSubState extends MusicBeatSubstate
 		{
 			var ly:Float = PANEL_Y + 48 + i * 52;
 			var l:FlxText = new FlxText(RIGHT_X + 20, ly, 0, labels[i], 16);
-			l.setFormat(Paths.font('vcr.ttf'), 16, MD3Theme.onSurfaceVariant);
+			l.setFormat(Paths.font('zhongwen.ttf'), 16, MD3Theme.onSurfaceVariant);
 			add(l);
 
 			var v:FlxText = new FlxText(RIGHT_X + 180, ly, RIGHT_W - 200, '', 16);
-			v.setFormat(Paths.font('vcr.ttf'), 16, MD3Theme.onSurface, flixel.text.FlxTextAlign.RIGHT);
+			v.setFormat(Paths.font('zhongwen.ttf'), 16, MD3Theme.onSurface, flixel.text.FlxTextAlign.RIGHT);
 			add(v);
 			infoValues.push(v);
 		}

@@ -42,7 +42,7 @@ class MD3Page
 		var ts:Int = (size == null) ? TITLE_SIZE : size;
 
 		var t:FlxText = new FlxText(tx, ty, 0, text, ts);
-		t.setFormat(Paths.font('vcr.ttf'), ts, MD3Theme.onSurface);
+		t.setFormat(Paths.font('zhongwen.ttf'), ts, MD3Theme.onSurface);
 		parent.add(t);
 
 		var line:FlxSprite = new FlxSprite(tx + 1, ty + ts + 8);
@@ -58,7 +58,7 @@ class MD3Page
 	{
 		var hy:Float = (y == null) ? FlxG.height - 40 : y;
 		var t:FlxText = new FlxText(0, hy, FlxG.width, text, HINT_SIZE);
-		t.setFormat(Paths.font('vcr.ttf'), HINT_SIZE, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.CENTER);
+		t.setFormat(Paths.font('zhongwen.ttf'), HINT_SIZE, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.CENTER);
 		parent.add(t);
 		return t;
 	}

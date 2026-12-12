@@ -113,11 +113,11 @@ class StoryMenuState extends MusicBeatState
 		add(panelCard);
 
 		weekNameText = new FlxText(panelX + 16, panelY + 26, panelW - 32, '', 26);
-		weekNameText.setFormat(Paths.font('vcr.ttf'), 26, MD3Theme.onSurface, flixel.text.FlxTextAlign.CENTER);
+		weekNameText.setFormat(Paths.font('zhongwen.ttf'), 26, MD3Theme.onSurface, flixel.text.FlxTextAlign.CENTER);
 		add(weekNameText);
 
 		weekCountText = new FlxText(panelX + 16, panelY + 64, panelW - 32, '', 13);
-		weekCountText.setFormat(Paths.font('vcr.ttf'), 13, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.CENTER);
+		weekCountText.setFormat(Paths.font('zhongwen.ttf'), 13, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.CENTER);
 		add(weekCountText);
 
 		divider = new FlxSprite(panelX + 26, panelY + 92).makeGraphic(Std.int(panelW - 52), 1, MD3Theme.outline);
@@ -125,7 +125,7 @@ class StoryMenuState extends MusicBeatState
 		add(divider);
 
 		var diffLabel:FlxText = new FlxText(panelX + 16, panelY + 102, panelW - 32, '难度', 12);
-		diffLabel.setFormat(Paths.font('vcr.ttf'), 12, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.CENTER);
+		diffLabel.setFormat(Paths.font('zhongwen.ttf'), 12, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.CENTER);
 		add(diffLabel);
 
 		diffChip = new FlxSprite(panelX + 40, panelY + 122);
@@ -140,14 +140,14 @@ class StoryMenuState extends MusicBeatState
 		add(diffRBtn);
 
 		var diffLText:FlxText = new FlxText(panelX + 40, panelY + 133, 46, '<', 20);
-		diffLText.setFormat(Paths.font('vcr.ttf'), 20, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.CENTER);
+		diffLText.setFormat(Paths.font('zhongwen.ttf'), 20, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.CENTER);
 		add(diffLText);
 		var diffRText:FlxText = new FlxText(panelX + panelW - 86, panelY + 133, 46, '>', 20);
-		diffRText.setFormat(Paths.font('vcr.ttf'), 20, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.CENTER);
+		diffRText.setFormat(Paths.font('zhongwen.ttf'), 20, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.CENTER);
 		add(diffRText);
 
 		diffNameText = new FlxText(panelX + 96, panelY + 134, panelW - 192, '', 20);
-		diffNameText.setFormat(Paths.font('vcr.ttf'), 20, MD3Theme.onSurface, flixel.text.FlxTextAlign.CENTER);
+		diffNameText.setFormat(Paths.font('zhongwen.ttf'), 20, MD3Theme.onSurface, flixel.text.FlxTextAlign.CENTER);
 		add(diffNameText);
 
 		songCard = new FlxSprite(panelX + 16, panelY + 186);
@@ -157,15 +157,15 @@ class StoryMenuState extends MusicBeatState
 		add(songCard);
 
 		var songLabel:FlxText = new FlxText(panelX + 28, panelY + 196, panelW - 56, '曲目', 12);
-		songLabel.setFormat(Paths.font('vcr.ttf'), 12, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.LEFT);
+		songLabel.setFormat(Paths.font('zhongwen.ttf'), 12, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.LEFT);
 		add(songLabel);
 
 		songText = new FlxText(panelX + 28, panelY + 214, panelW - 56, '', 16);
-		songText.setFormat(Paths.font('vcr.ttf'), 16, MD3Theme.onSurface, flixel.text.FlxTextAlign.LEFT);
+		songText.setFormat(Paths.font('zhongwen.ttf'), 16, MD3Theme.onSurface, flixel.text.FlxTextAlign.LEFT);
 		add(songText);
 
 		scoreText = new FlxText(panelX + 16, panelY + 444, panelW - 32, '', 16);
-		scoreText.setFormat(Paths.font('vcr.ttf'), 16, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.CENTER);
+		scoreText.setFormat(Paths.font('zhongwen.ttf'), 16, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.CENTER);
 		add(scoreText);
 
 		startBtn = new FlxSprite(panelX + 16, panelY + 486);
@@ -174,11 +174,11 @@ class StoryMenuState extends MusicBeatState
 		add(startBtn);
 
 		startText = new FlxText(panelX + 16, panelY + 504, panelW - 32, '开始游戏', 24);
-		startText.setFormat(Paths.font('vcr.ttf'), 24, MD3Theme.onPrimary, flixel.text.FlxTextAlign.CENTER);
+		startText.setFormat(Paths.font('zhongwen.ttf'), 24, MD3Theme.onPrimary, flixel.text.FlxTextAlign.CENTER);
 		add(startText);
 
 		lockText = new FlxText(panelX + 16, panelY + 508, panelW - 32, '', 20);
-		lockText.setFormat(Paths.font('vcr.ttf'), 20, MD3Theme.onPrimaryContainer, flixel.text.FlxTextAlign.CENTER);
+		lockText.setFormat(Paths.font('zhongwen.ttf'), 20, MD3Theme.onPrimaryContainer, flixel.text.FlxTextAlign.CENTER);
 		lockText.visible = false;
 		add(lockText);
 
@@ -193,7 +193,7 @@ class StoryMenuState extends MusicBeatState
 		changersIcon.color = MD3Theme.onSurface;
 		add(changersIcon);
 		changersText = new FlxText(changersBtn.x + 48, changersBtn.y + 12, 0, '玩法调整', 16);
-		changersText.setFormat(Paths.font('vcr.ttf'), 16, MD3Theme.onSurface);
+		changersText.setFormat(Paths.font('zhongwen.ttf'), 16, MD3Theme.onSurface);
 		add(changersText);
 
 		// ===== 周目行 =====
@@ -216,13 +216,13 @@ class StoryMenuState extends MusicBeatState
 
 				// WEEK 序号(手机上一眼看得出第几周)
 				var tag:FlxText = new FlxText(listX + 20, cy + 20, 84, 'WEEK ' + (num + 1), 14);
-				tag.setFormat(Paths.font('vcr.ttf'), 14, MD3Theme.primary, flixel.text.FlxTextAlign.LEFT);
+				tag.setFormat(Paths.font('zhongwen.ttf'), 14, MD3Theme.primary, flixel.text.FlxTextAlign.LEFT);
 				tag.alpha = 0;
 				add(tag);
 				rowTags.push(tag);
 
 				var label:FlxText = new FlxText(listX + 108, cy + 17, rowW - 300, (weekFile.storyName != null ? weekFile.storyName : WeekData.weeksList[i]), 20);
-				label.setFormat(Paths.font('vcr.ttf'), 20, MD3Theme.onSurface);
+				label.setFormat(Paths.font('zhongwen.ttf'), 20, MD3Theme.onSurface);
 				label.alpha = 0;
 				add(label);
 				// 超长周目名横向压缩(照选曲页做法), 避免文字溢出卡片
@@ -230,7 +230,7 @@ class StoryMenuState extends MusicBeatState
 				rowLabels.push(label);
 
 				var lk:FlxText = new FlxText(listX + rowW - 104, cy + 20, 88, '', 14);
-				lk.setFormat(Paths.font('vcr.ttf'), 14, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.RIGHT);
+				lk.setFormat(Paths.font('zhongwen.ttf'), 14, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.RIGHT);
 				lk.alpha = 0;
 				add(lk);
 				rowLocks.push(lk);

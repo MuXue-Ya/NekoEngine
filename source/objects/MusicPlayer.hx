@@ -59,15 +59,15 @@ class MusicPlayer extends FlxGroup
 		add(card);
 
 		captionText = new FlxText(cardX + 28, cardY + 20, 0, '试听', 14);
-		captionText.setFormat(Paths.font('vcr.ttf'), 14, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.LEFT);
+		captionText.setFormat(Paths.font('zhongwen.ttf'), 14, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.LEFT);
 		add(captionText);
 
 		songTxt = new FlxText(cardX + 28, cardY + 48, CARD_W - 56, "", 26);
-		songTxt.setFormat(Paths.font('vcr.ttf'), 26, MD3Theme.onSurface, flixel.text.FlxTextAlign.CENTER);
+		songTxt.setFormat(Paths.font('zhongwen.ttf'), 26, MD3Theme.onSurface, flixel.text.FlxTextAlign.CENTER);
 		add(songTxt);
 
 		playbackTxt = new FlxText(cardX + 28, cardY + 96, CARD_W - 56, '1.00x', 18);
-		playbackTxt.setFormat(Paths.font('vcr.ttf'), 18, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.CENTER);
+		playbackTxt.setFormat(Paths.font('zhongwen.ttf'), 18, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.CENTER);
 		add(playbackTxt);
 
 		// 进度条: 圆角轨道 + 主色填充
@@ -76,11 +76,11 @@ class MusicPlayer extends FlxGroup
 		add(progressBar);
 
 		timeTxt = new FlxText(cardX + 28, cardY + 172, CARD_W - 56, "", 16);
-		timeTxt.setFormat(Paths.font('vcr.ttf'), 16, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.CENTER);
+		timeTxt.setFormat(Paths.font('zhongwen.ttf'), 16, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.CENTER);
 		add(timeTxt);
 
 		hintTxt = new FlxText(cardX + 28, cardY + 240, CARD_W - 56, '← → 快进/后退　·　↑ ↓ 倍速　·　R 复位　·　再点试听退出', 14);
-		hintTxt.setFormat(Paths.font('vcr.ttf'), 14, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.CENTER);
+		hintTxt.setFormat(Paths.font('zhongwen.ttf'), 14, MD3Theme.onSurfaceVariant, flixel.text.FlxTextAlign.CENTER);
 		hintTxt.alpha = 0.8;
 		add(hintTxt);
 
