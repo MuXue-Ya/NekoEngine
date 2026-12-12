@@ -298,7 +298,7 @@ class PlayState extends MusicBeatState
 	// ===== 异步判定: 帧内判定时间基准 =====
 	// 每帧 update 开头记录"引擎时刻→歌曲时刻"的线性映射两点, 按键事件到来时用事件自己的时刻内插出真实歌曲时间,
 	// 不再按"整帧/半帧"估算。键盘事件由 SDL 队列直接驱动(时刻≈真实按下时刻); 触屏每帧轮询, 退化为帧中点插值。
-	var asyncFrameWall:Int = 0;			// 本帧基准点1: System.getTimer() 毫秒(update 开头)
+	var asyncFrameWall:Int = 0;			// 本帧基准点1: System.getTimer() 毫秒(songPosition 本帧推进之后采样)
 	var asyncFrameSong:Float = 0;		// 基准点1对应的 Conductor.songPosition
 	var asyncPrevWall:Int = 0;			// 基准点2: 上一帧的引擎时刻
 	var asyncPrevSong:Float = 0;		// 基准点2对应的歌曲时刻
@@ -320,7 +320,8 @@ class PlayState extends MusicBeatState
 	}
 
 	// 轮询路径(触屏/手柄)专用: 触屏优先用 lime 透传的真实按下时刻(同 SDL_GetTicks 时钟),
-	// 只认本帧窗口 (asyncPrevWall, asyncFrameWall+2] 内的记录; 否则退回"半帧前"估算(手柄仍是半帧)
+	// 只认本帧窗口 (asyncPrevWall, asyncFrameWall+2] 内的记录; 否则退回"半帧前"估算
+	// 注: asyncFrameWall 在 songPosition 推进/对齐之后采样, 与歌曲时刻成对, 插值不再偏早一帧
 	inline function asyncMarkPolled():Void
 	{
 		#if mobile
@@ -2021,14 +2022,6 @@ class PlayState extends MusicBeatState
 
 	override public function update(elapsed:Float)
 	{
-		// 异步判定: 每帧开头先把"上一帧基准"存起来, 再记"本帧基准"(此刻 songPosition 还没推进, 与 wall 时刻配对)
-		if (ClientPrefs.data.asyncJudgement) {
-			asyncPrevWall = asyncFrameWall;
-			asyncPrevSong = asyncFrameSong;
-			asyncHasPrev = asyncPrevWall != 0;
-			asyncFrameWall = System.getTimer();
-			asyncFrameSong = Conductor.songPosition;
-		}
 		if(!inCutscene && !paused && !freezeCamera) {
 			FlxG.camera.followLerp = 2.4 * cameraSpeed * playbackRate;
 			if(!startingSong && !endingSong && boyfriend.getAnimationName().startsWith('idle')) {
@@ -2240,6 +2233,17 @@ class PlayState extends MusicBeatState
 				var index:Int = (unspawnNotes[0] == dunceNote) ? 0 : unspawnNotes.indexOf(dunceNote);
 				unspawnNotes.splice(index, 1);
 			}
+		}
+
+		// 异步判定基准: 必须放在 songPosition 本帧推进/软对齐之后再取, 才能和 wall 时刻成对。
+		// 旧位置在 update 开头 —— 那时 songPosition 还停在上一帧, 与当前 wall 配对会让插值结果
+		// 系统性偏早约一帧(60fps≈16ms), 触屏/键盘手感都会"提早一点点"。
+		if (ClientPrefs.data.asyncJudgement) {
+			asyncPrevWall = asyncFrameWall;
+			asyncPrevSong = asyncFrameSong;
+			asyncHasPrev = asyncPrevWall != 0;
+			asyncFrameWall = System.getTimer();
+			asyncFrameSong = Conductor.songPosition;
 		}
 
 		if (generatedMusic)
