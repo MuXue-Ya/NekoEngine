@@ -1335,6 +1335,24 @@ class PlayState extends MusicBeatState
 	var syncedBotPlay:Bool = false;
 	var scriptArgs:Array<Dynamic> = [0.0];	// 复用参数数组(免每帧两次小数组分配)
 
+	// 1.0.4 兼容: 只按当前分数立即重写评分文本, 不触发 preUpdateScore/onUpdateScore
+	public function updateScoreText():Void
+	{
+		if (scoreTxt == null) return;
+		var str:String = CoolUtil.ratingText(ratingName);
+		if(totalPlayed != 0)
+		{
+			var percent:Float = CoolUtil.floorDecimal(ratingPercent * 100, 2);
+			str += ' (${percent}%) - ${CoolUtil.ratingText(ratingFC)}';
+		}
+		scoreTxtPending = '得分: ${songScore}'
+		+ (!instakillOnMiss ? ' | 失误: ${songMisses}' : "")
+		+ ' | 评价: ${str}\n';
+		scoreTxtDirty = true;
+		scoreTxtCooldown = 0;
+		flushScoreText(0.2);
+	}
+
 	public dynamic function updateScore(miss:Bool = false)
 	{
 		var ret:Dynamic = callOnScripts('preUpdateScore', [miss], true);

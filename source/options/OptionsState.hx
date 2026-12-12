@@ -41,7 +41,7 @@ class OptionsState extends MusicBeatState
 	public static var onPlayState:Bool = false;
 
 	// ===== 分类定义 =====
-	var inlineCats:Array<String> = ['视觉效果', '游戏玩法', '图像设置', '主题'];
+	var inlineCats:Array<String> = ['视觉效果', '游戏玩法', '图像设置', '其他'];
 	var specialCats:Array<String> = ['音符颜色', '按键设置', '延迟与连击校准'];
 	var allCats:Array<String> = [];
 
@@ -147,7 +147,7 @@ class OptionsState extends MusicBeatState
 		optionsByCat.set('视觉效果', buildVisuals());
 		optionsByCat.set('游戏玩法', buildGameplay());
 		optionsByCat.set('图像设置', buildGraphics());
-		optionsByCat.set('主题', buildTheme());
+		optionsByCat.set('其他', buildOther());
 
 		// 背景: 菜单图 + 暗色罩(毛玻璃卡片需要透出背景才有"磨砂"感)
 		var __bgG = Paths.menuBackground();
@@ -303,7 +303,7 @@ class OptionsState extends MusicBeatState
 		add(resetIcon);
 
 		// 主题切换重建后直接落回主题分区; 平时从第一个分类进
-		var startCat:Int = reopenOnTheme ? allCats.indexOf('主题') : 0;
+		var startCat:Int = reopenOnTheme ? allCats.indexOf('其他') : 0;
 		reopenOnTheme = false;
 		switchCategory(startCat >= 0 ? startCat : 0);
 		ClientPrefs.saveSettings();
@@ -547,14 +547,22 @@ class OptionsState extends MusicBeatState
 
 	// ==================== 分类与重建 ====================
 
-	function buildTheme():Array<Option>
+	function buildOther():Array<Option>
 	{
 		var ret:Array<Option> = [];
 		// 界面主题: 列表直接取自 MD3Theme.themeNames, 加新主题不用动这里
-		var option:Option = new Option('界面主题:', "选择界面的配色主题，立即生效。",
+		var themeOpt:Option = new Option('界面主题:', "选择界面的配色主题，立即生效。",
 			'uiTheme', 'string', MD3Theme.themeNames);
-		option.onChange = onThemeChange;
-		ret.push(option);
+		themeOpt.onChange = onThemeChange;
+		ret.push(themeOpt);
+
+		// 兼容模式: 自动 = 按模组脚本用的 API 特征判断
+		var compatOpt:Option = new Option('兼容模式:', "模组脚本按哪个引擎版本的规则跑。",
+			'compatMode', 'string', ['自动', '0.7.3', '1.0.4']);
+		compatOpt.onChange = function() {
+			ClientPrefs.saveSettings();	// 下次加载歌曲脚本时生效
+		};
+		ret.push(compatOpt);
 		return ret;
 	}
 
@@ -579,7 +587,7 @@ class OptionsState extends MusicBeatState
 			case '视觉效果': MD3Rounded.createIconSparkle(20, 2);
 			case '游戏玩法': MD3Rounded.createIconNote(20, 2);
 			case '图像设置': MD3Rounded.createImageIcon(20, 2);
-			case '主题': MD3Rounded.createIconPalette(20, 2);
+			case '其他': MD3Rounded.createIconStar(20, 2);
 			case '音符颜色': MD3Rounded.createIconPalette(20, 2);
 			case '按键设置': MD3Rounded.createIconKeyboard(20, 2);
 			case '延迟与连击校准': MD3Rounded.createIconClock(20, 2);
