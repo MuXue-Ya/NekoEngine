@@ -23,7 +23,8 @@ import sys.io.File;
  */
 class PerfProbe
 {
-	public static var enabled:Bool = true;
+	// 性能日志默认关闭: 不再写 perf_log.md, 只在崩溃时由 Main 的 CRASH_HANDLER 写 crash/*.txt
+	public static var enabled:Bool = false;
 
 	static var lastPreMs:Float = -1;	// 上一帧 preUpdate 时间戳
 	static var lastFrameHeap:Float = -1;	// 上一帧 CURRENT(尖帧归因: 真分配 vs GC/堆扩块)
@@ -102,6 +103,7 @@ class PerfProbe
 
 	public static function init():Void
 	{
+		if (!enabled) return;
 		#if (sys && mobile)
 		try
 		{
@@ -426,6 +428,7 @@ class PerfProbe
 
 	public static function log(line:String):Void
 	{
+		if (!enabled) return;
 		// 外部行(如 "[首载] 贴图 xx.png 103ms")拆成 流水表 时间/类别/内容 三列
 		var tag:String = '';
 		var rest:String = line;
@@ -492,6 +495,7 @@ class PerfProbe
 
 	public static function loadMark(label:String):Void
 	{
+		if (!enabled) return;
 		#if (sys && mobile)
 		var now:Float = Timer.stamp() * 1000;
 		if (loadMarkT0 <= 0) loadMarkT0 = now;
@@ -587,6 +591,7 @@ class PerfProbe
 
 	static function pushMdRow(table:String, cells:Array<String>):Void
 	{
+		if (!enabled) return;
 		if (mdSections.indexOf(table) < 0) return;	// 表名白名单, 避免每行都拼一遍表头
 		var line:String = '';
 		for (c in cells)
