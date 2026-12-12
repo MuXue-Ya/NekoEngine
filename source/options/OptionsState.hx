@@ -41,7 +41,7 @@ class OptionsState extends MusicBeatState
 	public static var onPlayState:Bool = false;
 
 	// ===== 分类定义 =====
-	var inlineCats:Array<String> = ['视觉效果', '游戏玩法', '图像设置'];
+	var inlineCats:Array<String> = ['视觉效果', '游戏玩法', '图像设置', '主题'];
 	var specialCats:Array<String> = ['音符颜色', '按键设置', '延迟与连击校准'];
 	var allCats:Array<String> = [];
 
@@ -147,6 +147,7 @@ class OptionsState extends MusicBeatState
 		optionsByCat.set('视觉效果', buildVisuals());
 		optionsByCat.set('游戏玩法', buildGameplay());
 		optionsByCat.set('图像设置', buildGraphics());
+		optionsByCat.set('主题', buildTheme());
 
 		// 背景: 菜单图 + 暗色罩(毛玻璃卡片需要透出背景才有"磨砂"感)
 		var __bgG = Paths.menuBackground();
@@ -301,7 +302,10 @@ class OptionsState extends MusicBeatState
 		resetIcon.color = MD3Theme.onSurface;
 		add(resetIcon);
 
-		switchCategory(0);
+		// 主题切换重建后直接落回主题分区; 平时从第一个分类进
+		var startCat:Int = reopenOnTheme ? allCats.indexOf('主题') : 0;
+		reopenOnTheme = false;
+		switchCategory(startCat >= 0 ? startCat : 0);
 		ClientPrefs.saveSettings();
 	}
 
@@ -543,6 +547,28 @@ class OptionsState extends MusicBeatState
 
 	// ==================== 分类与重建 ====================
 
+	function buildTheme():Array<Option>
+	{
+		var ret:Array<Option> = [];
+		// 界面主题: 列表直接取自 MD3Theme.themeNames, 加新主题不用动这里
+		var option:Option = new Option('界面主题:', "选择界面的配色主题，立即生效。",
+			'uiTheme', 'string', MD3Theme.themeNames);
+		option.onChange = onThemeChange;
+		ret.push(option);
+		return ret;
+	}
+
+	// 主题切换: 先应用新配色再整个界面重建, 重建后仍停在主题分区
+	public static var reopenOnTheme:Bool = false;
+
+	function onThemeChange():Void
+	{
+		MD3Theme.apply(ClientPrefs.data.uiTheme);
+		ClientPrefs.saveSettings();
+		reopenOnTheme = true;
+		MusicBeatState.switchState(new OptionsState());
+	}
+
 	function isSpecial(cat:String):Bool return specialCats.contains(cat);
 
 	// 左侧分类图标(自绘白色线条, 由 FlxSprite.color 染色)
@@ -553,6 +579,7 @@ class OptionsState extends MusicBeatState
 			case '视觉效果': MD3Rounded.createIconSparkle(20, 2);
 			case '游戏玩法': MD3Rounded.createIconNote(20, 2);
 			case '图像设置': MD3Rounded.createImageIcon(20, 2);
+			case '主题': MD3Rounded.createIconPalette(20, 2);
 			case '音符颜色': MD3Rounded.createIconPalette(20, 2);
 			case '按键设置': MD3Rounded.createIconKeyboard(20, 2);
 			case '延迟与连击校准': MD3Rounded.createIconClock(20, 2);

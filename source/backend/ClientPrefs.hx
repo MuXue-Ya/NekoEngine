@@ -3,6 +3,7 @@ package backend;
 import flixel.util.FlxSave;
 import flixel.input.keyboard.FlxKey;
 import flixel.input.gamepad.FlxGamepadInputID;
+import ui.md3.MD3Theme;
 
 import states.TitleState;
 
@@ -13,6 +14,7 @@ import states.TitleState;
 	public var opponentStrums:Bool = true;
 	public var showFPS:Bool = true;
 	public var frostUI:Bool = true;	// 毛玻璃界面: 菜单卡片半透明磨砂风, 关闭退回实色卡片
+	public var uiTheme:String = '猫耳娘紫';	// 界面配色主题, 见 ui.md3.MD3Theme
 	public var flashing:Bool = true;
 	public var autoPause:Bool = true;
 	public var antialiasing:Bool = true;
@@ -187,6 +189,9 @@ class ClientPrefs {
 		
 		if(Main.fpsVar != null)
 			Main.fpsVar.visible = data.showFPS;
+
+		// 恢复界面配色主题(任何界面创建 UI 前都会先走这里)
+		MD3Theme.apply(data.uiTheme);
 
 		#if (!html5 && !switch)
 		FlxG.autoPause = ClientPrefs.data.autoPause;
