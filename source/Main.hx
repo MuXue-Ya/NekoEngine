@@ -89,12 +89,15 @@ class Main extends Sprite
 			MobileUtil.updateInputMethod();
 		});
 
-		// 性能探测点: 更新/绘制分段计时 + 尖帧/GC/状态切换调试日志
+		// 性能探测点: 默认关闭(只保留崩溃处理器写 crash/*.txt), 关闭时不注册每帧信号
 		backend.PerfProbe.init();
-		FlxG.signals.preUpdate.add(function() { backend.PerfProbe.onPreUpdate(); });
-		FlxG.signals.postUpdate.add(function() { backend.PerfProbe.onPostUpdate(); });
-		FlxG.signals.preDraw.add(function() { backend.PerfProbe.onPreDraw(); });
-		FlxG.signals.postDraw.add(function() { backend.PerfProbe.onPostDraw(); });
+		if (backend.PerfProbe.enabled)
+		{
+			FlxG.signals.preUpdate.add(function() { backend.PerfProbe.onPreUpdate(); });
+			FlxG.signals.postUpdate.add(function() { backend.PerfProbe.onPostUpdate(); });
+			FlxG.signals.preDraw.add(function() { backend.PerfProbe.onPreDraw(); });
+			FlxG.signals.postDraw.add(function() { backend.PerfProbe.onPostDraw(); });
+		}
 		#end
 
 		if (stage != null)

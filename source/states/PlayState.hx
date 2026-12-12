@@ -2016,11 +2016,11 @@ class PlayState extends MusicBeatState
 		// B: 复用参数数组, 免每帧 [elapsed] 小数组分配
 		scriptArgs[0] = elapsed;
 		#if mobile
-		var __updScr0:Float = haxe.Timer.stamp() * 1000;
+		var __updScr0:Float = backend.PerfProbe.enabled ? haxe.Timer.stamp() * 1000 : 0;
 		#end
 		callOnScripts('onUpdate', scriptArgs);
 		#if mobile
-		backend.PerfProbe.addScriptMs(haxe.Timer.stamp() * 1000 - __updScr0);	// D2: 脚本回调耗时归因
+		if (__updScr0 > 0) backend.PerfProbe.addScriptMs(haxe.Timer.stamp() * 1000 - __updScr0);	// D2: 脚本回调耗时归因
 		#end
 
 		super.update(elapsed);
@@ -2226,7 +2226,7 @@ class PlayState extends MusicBeatState
 				if(notes.length > 0)
 				{
 					#if mobile
-					var __noteT0:Float = haxe.Timer.stamp() * 1000;	// D2: 音符循环耗时单独计时
+					var __noteT0:Float = backend.PerfProbe.enabled ? haxe.Timer.stamp() * 1000 : 0;	// D2: 音符循环耗时单独计时
 					#end
 					// B3: 手写循环替代 forEachAlive(闭包) —— 每帧省两个闭包分配与回调间接开销
 					// 语义对齐 flixel: 遍历 members 活元素; invalidateNote 在遍历中 remove 的行为与原版一致
@@ -2277,7 +2277,7 @@ class PlayState extends MusicBeatState
 						}
 					}
 					#if mobile
-					backend.PerfProbe.addNoteMs(haxe.Timer.stamp() * 1000 - __noteT0);
+					if (__noteT0 > 0) backend.PerfProbe.addNoteMs(haxe.Timer.stamp() * 1000 - __noteT0);
 					#end
 				}
 			}
@@ -2315,11 +2315,11 @@ class PlayState extends MusicBeatState
 		}
 		scriptArgs[0] = elapsed;
 		#if mobile
-		var __postScr0:Float = haxe.Timer.stamp() * 1000;
+		var __postScr0:Float = backend.PerfProbe.enabled ? haxe.Timer.stamp() * 1000 : 0;
 		#end
 		callOnScripts('onUpdatePost', scriptArgs);
 		#if mobile
-		backend.PerfProbe.addScriptMs(haxe.Timer.stamp() * 1000 - __postScr0);	// D2: 脚本回调耗时归因
+		if (__postScr0 > 0) backend.PerfProbe.addScriptMs(haxe.Timer.stamp() * 1000 - __postScr0);	// D2: 脚本回调耗时归因
 		#end
 	}
 
@@ -4199,13 +4199,16 @@ class PlayState extends MusicBeatState
 				continue;
 
 			#if mobile
-			var __luT0:Float = haxe.Timer.stamp() * 1000;
+			var __luT0:Float = backend.PerfProbe.enabled ? haxe.Timer.stamp() * 1000 : 0;
 			#end
 			var myValue:Dynamic = script.call(funcToCall, args);
 			#if mobile
-			var __luMs:Float = haxe.Timer.stamp() * 1000 - __luT0;
-			if (__luMs >= 20)	// M3: 点名"哪个脚本的哪个回调"吃了这一帧(≥20ms 才记)
-				backend.PerfProbe.log('脚本 ' + Math.round(__luMs) + 'ms ' + script.scriptName + ' :: ' + funcToCall);
+			if (__luT0 > 0)
+			{
+				var __luMs:Float = haxe.Timer.stamp() * 1000 - __luT0;
+				if (__luMs >= 20)	// M3: 点名"哪个脚本的哪个回调"吃了这一帧(≥20ms 才记)
+					backend.PerfProbe.log('脚本 ' + Math.round(__luMs) + 'ms ' + script.scriptName + ' :: ' + funcToCall);
+			}
 			#end
 			if((myValue == LuaUtils.Function_StopLua || myValue == LuaUtils.Function_StopAll) && !excludeValues.contains(myValue) && !ignoreStops)
 			{
