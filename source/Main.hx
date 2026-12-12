@@ -84,6 +84,9 @@ class Main extends Sprite
 			PopUp.showAlert("Storage Error", "Cannot access storage. Please grant permission and restart the game.", "OK");
 			lime.system.System.exit(0);
 		}
+		// 真实触屏按下时刻登记(配合 lime-modified 的 timestamp 透传, 供异步判定使用)
+		mobile.backend.input.TouchPressTime.init();
+
 		FlxG.signals.preUpdate.add(function()
 		{
 			MobileUtil.updateInputMethod();

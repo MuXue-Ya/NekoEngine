@@ -319,9 +319,19 @@ class PlayState extends MusicBeatState
 		return asyncFrameSong + songRate * t;
 	}
 
-	// 轮询路径(触屏/手柄)专用: 按下时刻按"半帧前"标记 —— asyncSongTimeAt 会沿基准线回扣半帧
+	// 轮询路径(触屏/手柄)专用: 触屏优先用 lime 透传的真实按下时刻(同 SDL_GetTicks 时钟),
+	// 只认本帧窗口 (asyncPrevWall, asyncFrameWall+2] 内的记录; 否则退回"半帧前"估算(手柄仍是半帧)
 	inline function asyncMarkPolled():Void
 	{
+		#if mobile
+		var pressWall:Int = mobile.backend.input.TouchPressTime.lastPressWall;
+		if (pressWall > asyncPrevWall && pressWall <= asyncFrameWall + 2)
+		{
+			asyncPollWall = pressWall;
+			asyncPollActive = true;
+			return;
+		}
+		#end
 		var halfFrameUs:Int = Std.int(FlxG.elapsed * 500);	// 半帧毫秒
 		asyncPollWall = asyncFrameWall - halfFrameUs;
 		asyncPollActive = true;
