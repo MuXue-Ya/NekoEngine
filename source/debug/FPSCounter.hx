@@ -41,8 +41,8 @@ class FPSCounter extends Sprite
 
 	public static var engineVersion:String = 'YukiEngine v0.1';	// 版本行, 想改显示在这改这里
 
-	// FPS 环形时间窗(替代 push+shift 的 O(n) 搬移)
-	static inline var TIMES_CAP:Int = 128;
+	// FPS 环形时间窗(替代 push+shift 的 O(n) 搬移); 容量必须大于最高刷新率, 否则高刷屏会顶满封顶显示
+	static inline var TIMES_CAP:Int = 512;
 	var times:Array<Float>;
 	var timesHead:Int = 0;
 	var timesCount:Int = 0;
@@ -125,7 +125,7 @@ class FPSCounter extends Sprite
 			timesCount--;
 		}
 
-		currentFPS = timesCount < FlxG.updateFramerate ? timesCount : FlxG.updateFramerate;
+		currentFPS = timesCount;
 
 		// 文字每 200ms 刷一次, 平时只累积计时
 		textCooldown += deltaTime;
