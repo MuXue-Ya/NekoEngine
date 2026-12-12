@@ -295,50 +295,23 @@ class PlayState extends MusicBeatState
 	private var keysArray:Array<String>;
 	public var songName:String;
 
-	// ===== 异步判定: 帧内判定时间基准 =====
-	// 每帧 update 开头记录"引擎时刻→歌曲时刻"的线性映射两点, 按键事件到来时用事件自己的时刻内插出真实歌曲时间,
-	// 不再按"整帧/半帧"估算。键盘事件由 SDL 队列直接驱动(时刻≈真实按下时刻); 触屏每帧轮询, 退化为帧中点插值。
-	var asyncFrameWall:Int = 0;			// 本帧基准点1: System.getTimer() 毫秒(songPosition 本帧推进之后采样)
-	var asyncFrameSong:Float = 0;		// 基准点1对应的 Conductor.songPosition
-	var asyncPrevWall:Int = 0;			// 基准点2: 上一帧的引擎时刻
-	var asyncPrevSong:Float = 0;		// 基准点2对应的歌曲时刻
-	var asyncHasPrev:Bool = false;		// 是否已有上一帧基准(首帧前退化为基准点1)
+	// ===== 异步判定: 单一音频时钟基准 =====
+	// 不再维护"两帧点插值": 每帧 songPosition 推进/软对齐之后记一个 (引擎时刻) 基准点,
+	// 按键到来时直接用"当前平滑歌曲时间 + 已流逝毫秒×回放速率 - 按下时刻距今毫秒×回放速率"算判定时刻。
+	// 键盘事件在回调里实时查询, 触屏用 lime 透传的真实按下时刻(TouchPressTime)回扣轮询延迟。
+	var asyncSyncWall:Int = 0;			// 本次 update 里歌曲时钟对齐完成的引擎时刻(毫秒)
 
-	inline function asyncSongTimeAt(wallNow:Int):Float
+	/** 某个引擎时刻(毫秒)对应的歌曲时间; pressWall<=0 表示就是"现在" */
+	inline function songTimeNow(pressWall:Int = 0):Float
 	{
-		// 帧内线性插值: 上一帧基准(prevWall,prevSong) → 本帧基准(frameWall,frameSong) 两点连线,
-		// 事件时刻落在两点之间按比例取值; 落在本帧基准之后(常见: 本帧 songPosition 尚未推进)时,
-		// 沿"上一帧→本帧"的速率继续外推, 并夹在本帧已推进的范围内(≤ 本帧基准 + 已流逝帧时间), 不无限外推。
-		if (!asyncHasPrev) return asyncFrameSong;
-		var wallSpan:Float = (asyncFrameWall - asyncPrevWall);
-		if (wallSpan < 0.5) return asyncFrameSong;	// 帧间隔过小(极高帧率/同帧)直接用当前值
-		var songRate:Float = (asyncFrameSong - asyncPrevSong) / wallSpan;	// 歌曲时间/引擎毫秒
-		var t:Float = (wallNow - asyncFrameWall);	// 相对本帧基准的毫秒偏移
-		if (t > wallSpan) t = wallSpan;				// 上限: 最多外推到下一帧基准(=真实最大已推进量)
-		if (t < -wallSpan) t = -wallSpan;			// 下限: 最多回扣到上一帧基准
-		return asyncFrameSong + songRate * t;
+		var nowWall:Int = System.getTimer();
+		var songNow:Float = Conductor.songPosition + (nowWall - asyncSyncWall) * playbackRate;
+		if (pressWall <= 0) return songNow;
+		var ageMs:Float = (nowWall - pressWall) * playbackRate;
+		if (ageMs < 0) ageMs = 0;
+		if (ageMs > 150) ageMs = 150;	// 安全上限: 超过 150ms 的旧按下记录不认
+		return songNow - ageMs;
 	}
-
-	// 轮询路径(触屏/手柄)专用: 触屏优先用 lime 透传的真实按下时刻(同 SDL_GetTicks 时钟),
-	// 只认本帧窗口 (asyncPrevWall, asyncFrameWall+2] 内的记录; 否则退回"半帧前"估算
-	// 注: asyncFrameWall 在 songPosition 推进/对齐之后采样, 与歌曲时刻成对, 插值不再偏早一帧
-	inline function asyncMarkPolled():Void
-	{
-		#if mobile
-		var pressWall:Int = mobile.backend.input.TouchPressTime.lastPressWall;
-		if (pressWall > asyncPrevWall && pressWall <= asyncFrameWall + 2)
-		{
-			asyncPollWall = pressWall;
-			asyncPollActive = true;
-			return;
-		}
-		#end
-		var halfFrameUs:Int = Std.int(FlxG.elapsed * 500);	// 半帧毫秒
-		asyncPollWall = asyncFrameWall - halfFrameUs;
-		asyncPollActive = true;
-	}
-	var asyncPollWall:Int = 0;
-	var asyncPollActive:Bool = false;
 
 	// Callbacks for stages
 	public var startCallback:Void->Void = null;
@@ -824,6 +797,8 @@ class PlayState extends MusicBeatState
 			+ 'MB 当前=' + Math.round(cpp.vm.Gc.memInfo64(cpp.vm.Gc.MEM_INFO_CURRENT) / 1048576) + 'MB');
 		#end
 		backend.PerfProbe.loadMark('create 完成(含贴图缓存)');
+
+		sanitizeSprites();	// 缺图/图集失败的精灵统一补空帧, 防第一次绘制就空引用闪退
 
 		if(eventNotes.length < 1) checkEventNote();
 	}
@@ -2046,6 +2021,13 @@ class PlayState extends MusicBeatState
 
 		super.update(elapsed);
 
+		// 开局前 180 帧周期性补空帧: 脚本/角色切换可能在 update 里新加精灵
+		if (sanitizeFrames > 0)
+		{
+			sanitizeFrames--;
+			if ((sanitizeFrames % 6) == 0) sanitizeSprites();
+		}
+
 		// 粘性弹出超时: 停手后淡出(连打时不断刷新不清场; 暂停时 songPosition 冻结→弹出同步冻结)
 		if ((ratingSticky != null || comboSticky != null || numSticky.length > 0)
 			&& Conductor.songPosition >= stickyExpireAt)
@@ -2235,16 +2217,8 @@ class PlayState extends MusicBeatState
 			}
 		}
 
-		// 异步判定基准: 必须放在 songPosition 本帧推进/软对齐之后再取, 才能和 wall 时刻成对。
-		// 旧位置在 update 开头 —— 那时 songPosition 还停在上一帧, 与当前 wall 配对会让插值结果
-		// 系统性偏早约一帧(60fps≈16ms), 触屏/键盘手感都会"提早一点点"。
-		if (ClientPrefs.data.asyncJudgement) {
-			asyncPrevWall = asyncFrameWall;
-			asyncPrevSong = asyncFrameSong;
-			asyncHasPrev = asyncPrevWall != 0;
-			asyncFrameWall = System.getTimer();
-			asyncFrameSong = Conductor.songPosition;
-		}
+		// 异步判定基准: songPosition 本帧推进/软对齐完成后记一次引擎时刻
+		if (ClientPrefs.data.asyncJudgement) asyncSyncWall = System.getTimer();
 
 		if (generatedMusic)
 		{
@@ -3425,20 +3399,25 @@ class PlayState extends MusicBeatState
 		var asyncSongTime:Float = 0;
 		if(Conductor.songPosition >= 0)
 		{
-			// 异步判定: 用按键事件自己的到达时刻(≈真实按下时刻)内插歌曲时间, 误差上限从半帧降到事件队列延迟(<1ms)
-			if (ClientPrefs.data.asyncJudgement && asyncFrameWall != 0) {
-				asyncSongTime = asyncSongTimeAt(asyncPollActive ? asyncPollWall : System.getTimer());
-				asyncPollActive = false;
-				if (asyncSongTime > -350) {	// 倒计时期间(负时间)不启用, 避免外推出界
+			// 异步判定: 事件本身带真实按下时刻 —— 键盘在本回调里查询(≈无延迟),
+			// 触屏用 lime 透传的按下时刻回扣"按下→轮询"这段延迟, 直接换算成歌曲时间。
+			var pressWall:Int = 0;
+			#if mobile
+			var tp:Int = mobile.backend.input.TouchPressTime.lastPressWall;
+			var nowProbe:Int = System.getTimer();
+			if (tp > 0 && tp <= nowProbe && nowProbe - tp <= 150)
+				pressWall = tp;
+			#end
+			if (ClientPrefs.data.asyncJudgement && asyncSyncWall != 0) {
+				asyncSongTime = songTimeNow(pressWall);
+				if (asyncSongTime > -350) {	// 倒计时期间(负时间)不启用
 					Conductor.songPosition = asyncSongTime;
 					asyncHit = true;
 				}
 			}
 			if (!asyncHit) {
-				// 旧路径(判定补偿): 按压发生在本帧内的某个时刻, 判定时间回扣本帧时长的一半(按回放速率换算成歌曲时间)
-				// (60fps 稳态 -8.3ms; 掉帧 33ms 时 -16.7ms, 把采样误差上限从整帧降到半帧)
-				var comp:Float = ClientPrefs.data.judgeCompensation ? FlxG.elapsed * 500 * playbackRate : 0;
-				Conductor.songPosition = FlxG.sound.music.time - comp;
+				// 兜底: 关闭异步判定时, 用当前音频时钟(不再做"半帧补偿")
+				Conductor.songPosition = FlxG.sound.music.time;
 			}
 		}
 
@@ -3595,7 +3574,6 @@ class PlayState extends MusicBeatState
 				{
 					// 异步判定(轮询路径): 触屏/手柄的"按下"只能在帧轮询时被看到, 真实按下时刻在本帧内某处;
 					// 用"上一帧基准→本帧基准"的中点作为按下时刻(帧内线性插值), 与旧半帧回扣等价但走统一异步管线
-					if (ClientPrefs.data.asyncJudgement && asyncFrameWall != 0) asyncMarkPolled();
 					keyPressed(i);
 				}
 
@@ -3635,6 +3613,46 @@ class PlayState extends MusicBeatState
 			for (i in 0...keysArray.length)
 				if(releaseStates[i] || strumsBlocked[i] == true)
 					keyReleased(i);
+	}
+
+	var sanitizeFrames:Int = 180;
+	/** 兜底: 缺图/图集加载失败会产生 frames==null 的精灵, FlxSprite.draw 会直接空引用闪退。
+		这里递归给这类精灵补 1x1 空帧; Animate 角色图集无效时退回普通精灵绘制。 */
+	function sanitizeSprites():Void
+	{
+		sanitizeGroup(this);
+	}
+
+	function sanitizeGroup(g:Dynamic):Void
+	{
+		var mem:Array<Dynamic> = Reflect.field(g, 'members');
+		if (mem == null) return;
+		for (m in mem)
+		{
+			if (m == null) continue;
+			// 组: 递归处理 (FlxGroup/FlxSpriteGroup/MobileHitbox 都有 members)
+			if (Reflect.hasField(m, 'members') && Reflect.field(m, 'members') != null)
+			{
+				sanitizeGroup(m);
+				continue;
+			}
+			if (!Std.isOfType(m, FlxSprite)) continue;
+			var spr:FlxSprite = cast m;
+			#if flxanimate
+			if (Std.isOfType(spr, objects.Character))
+			{
+				var ch:objects.Character = cast spr;
+				if (ch.isAnimateAtlas && (ch.atlas == null || ch.atlas.anim == null || ch.atlas.anim.stageInstance == null))
+				{
+					ch.isAnimateAtlas = false;
+					ch.atlas = null;
+					if (ch.frames == null) ch.makeGraphic(1, 1, 0x00000000);
+				}
+			}
+			#end
+			if (spr.frames == null)
+				spr.makeGraphic(1, 1, 0x00000000);
+		}
 	}
 
 	function noteMiss(daNote:Note):Void { //You didn't hit the key and let it go offscreen, also used by Hurt Notes

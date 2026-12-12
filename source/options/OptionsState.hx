@@ -416,7 +416,8 @@ class OptionsState extends MusicBeatState
 		var option:Option = new Option('幽灵按键', "开启后，方向上没有音符时\n按键不会被判为Miss。", 'ghostTapping', 'bool');
 		addOption(option);
 
-		var option:Option = new Option('异步判定', "按键按真实按下时刻判定。\n电脑键盘用事件时刻插值，消掉最多一整帧误差；\n触屏和手柄是帧内轮询，\n效果与判定补偿相同。", 'asyncJudgement', 'bool');
+		var option:Option = new Option('异步判定', "按真实按下时刻判定，而不是按哪一帧检测到。\n键盘用事件时刻，触屏回扣\"按下→轮询\"的延迟，\n大幅降低手感误差。", 'asyncJudgement', 'bool');
+
 		addOption(option);
 
 		var option:Option = new Option('自动暂停', "开启后，画面失去焦点时游戏自动暂停。", 'autoPause', 'bool');
@@ -483,7 +484,6 @@ class OptionsState extends MusicBeatState
 		option.onChange = onChangeFrameCompensation;
 		addOption(option);
 
-		var option:Option = new Option('判定补偿', '命中判定回扣输入采样延迟的一半，\n掉帧时评级更稳定。', 'judgeCompensation', 'bool');
 		addOption(option);
 
 		#if !html5

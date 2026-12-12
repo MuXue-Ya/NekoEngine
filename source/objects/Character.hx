@@ -160,6 +160,8 @@ class Character extends FlxSprite
 			try
 			{
 				Paths.loadAnimateAtlas(atlas, json.image);
+				// 图集解析"没抛异常但结果是空的"也要当失败处理, 否则 draw 时 curInstance 空引用
+				if (atlas.anim == null || atlas.anim.stageInstance == null) throw 'empty atlas';
 			}
 			catch(e:Dynamic)
 			{
@@ -461,7 +463,7 @@ class Character extends FlxSprite
 	public var atlas:FlxAnimate;
 	public override function draw()
 	{
-		if(isAnimateAtlas && atlas != null)
+		if(isAnimateAtlas && atlas != null && atlas.anim != null && atlas.anim.stageInstance != null)
 		{
 			copyAtlasValues();
 			atlas.draw();
