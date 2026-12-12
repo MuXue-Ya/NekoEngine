@@ -1,6 +1,7 @@
 package debug;
 
 import backend.PerfProbe;
+import backend.Paths;
 import flixel.FlxG;
 import openfl.display.Sprite;
 import openfl.text.TextField;
@@ -69,7 +70,7 @@ class FPSCounter extends Sprite
 		mouseChildren = false;
 		times = [];
 
-		var fmt:TextFormat = new TextFormat("_sans", 12, color);
+		var fmt:TextFormat = new TextFormat(Paths.font('zhongwen.ttf'), 12, color);
 		var lineH:Float = 18;
 
 		fpsText = mkText(fmt, '帧数:0FPS', 0);
