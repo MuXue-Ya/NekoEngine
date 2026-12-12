@@ -667,16 +667,28 @@ class Paths
 		return newGraphic;
 	}
 
+	/**
+		去掉 UTF-8 BOM: 很多 Windows 工具/工具的导出 json 带 BOM,
+		haxe.Json 遇到开头 U+FEFF 会直接抛 Invalid char。
+	**/
+	static public function stripBOM(text:String):String
+	{
+		if (text == null) return null;
+		if (text.length > 0 && text.charCodeAt(0) == 0xFEFF)
+			return text.substr(1);
+		return text;
+	}
+
 	static public function getTextFromFile(key:String, ?ignoreMods:Bool = false):String
 	{
 		#if sys
 		#if MODS_ALLOWED
 		if (!ignoreMods && FileSystem.exists(modFolders(key)))
-			return File.getContent(modFolders(key));
+			return stripBOM(File.getContent(modFolders(key)));
 		#end
 
 		if (FileSystem.exists(getSharedPath(key)))
-			return File.getContent(getSharedPath(key));
+			return stripBOM(File.getContent(getSharedPath(key)));
 
 		if (currentLevel != null)
 		{
@@ -684,12 +696,12 @@ class Paths
 			if(currentLevel != 'shared') {
 				levelPath = getLibraryPathForce(key, 'week_assets', currentLevel);
 				if (FileSystem.exists(levelPath))
-					return File.getContent(levelPath);
+					return stripBOM(File.getContent(levelPath));
 			}
 		}
 		#end
 		var path:String = getPath(key, TEXT);
-		if(OpenFlAssets.exists(path, TEXT)) return Assets.getText(path);
+		if(OpenFlAssets.exists(path, TEXT)) return stripBOM(Assets.getText(path));
 		return null;
 	}
 
@@ -1002,13 +1014,13 @@ class Paths
 		if(spriteJson != null)
 		{
 			changedAtlasJson = true;
-			spriteJson = File.getContent(spriteJson);
+			spriteJson = stripBOM(File.getContent(spriteJson));
 		}
 
 		if(animationJson != null) 
 		{
 			changedAnimJson = true;
-			animationJson = File.getContent(animationJson);
+			animationJson = stripBOM(File.getContent(animationJson));
 		}
 
 		// is folder or image path

@@ -172,7 +172,7 @@ class WeekData {
 		#end
 
 		if(rawJson != null && rawJson.length > 0) {
-			return cast tjson.TJSON.parse(rawJson);
+			return cast tjson.TJSON.parse(Paths.stripBOM(rawJson));
 		}
 		return null;
 	}

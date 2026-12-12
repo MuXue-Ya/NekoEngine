@@ -101,7 +101,7 @@ class StageData {
 		{
 			return null;
 		}
-		return cast tjson.TJSON.parse(rawJson);
+		return cast tjson.TJSON.parse(Paths.stripBOM(rawJson));
 	}
 
 	public static function vanillaSongStage(songName):String

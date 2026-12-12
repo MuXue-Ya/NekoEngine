@@ -113,9 +113,9 @@ class Character extends FlxSprite
 				try
 				{
 					#if MODS_ALLOWED
-					loadCharacterFile(Json.parse(File.getContent(path)));
+					loadCharacterFile(Json.parse(Paths.stripBOM(File.getContent(path))));
 					#else
-					loadCharacterFile(Json.parse(Assets.getText(path)));
+					loadCharacterFile(Json.parse(Paths.stripBOM(Assets.getText(path))));
 					#end
 				}
 				catch(e:Dynamic)
@@ -164,6 +164,10 @@ class Character extends FlxSprite
 			catch(e:Dynamic)
 			{
 				FlxG.log.warn('Could not load atlas ${json.image}: $e');
+				// 图集没加载成功时 atlas 是空的, draw() 会空引用 -> 退回透明 1x1
+				isAnimateAtlas = false;
+				atlas = null;
+				makeGraphic(1, 1, 0x00000000);
 			}
 		}
 		#end
@@ -457,7 +461,7 @@ class Character extends FlxSprite
 	public var atlas:FlxAnimate;
 	public override function draw()
 	{
-		if(isAnimateAtlas)
+		if(isAnimateAtlas && atlas != null)
 		{
 			copyAtlasValues();
 			atlas.draw();

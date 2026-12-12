@@ -177,6 +177,8 @@ class Song
 				rawJson = Assets.getText(Paths.json(formattedFolder + '/' + formattedSong)).trim();
 		}
 
+		rawJson = Paths.stripBOM(rawJson);
+
 		while (!rawJson.endsWith("}"))
 		{
 			rawJson = rawJson.substr(0, rawJson.length - 1);
